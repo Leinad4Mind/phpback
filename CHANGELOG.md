@@ -15,7 +15,8 @@ All notable changes to this project will be documented in this file.
 - **Security:** CodeIgniter 4.7.7, Vue 3.5.47, Tiptap 3.35.2 and audited npm dependencies. New web installations require a setup token. Email verification and password reset links are single-use, and account recovery can revoke linked sign-in methods. Ideas awaiting approval stay private, idea and comment submissions are rate limited, HTTPS sites use secure cookies, and captcha-protected forms refuse requests when the captcha is half configured.
 - **Accessibility:** Visible keyboard focus on votes, Escape closes the mobile menu, focus returns after cancelling a confirmation, and screen readers hear vote totals and personal votes.
 - **Fixes:** Remember me keeps you signed in; votes stay consistent under concurrent requests; a category with ideas can no longer be deleted on its own; accent-free idea and profile URLs that still accept old links; short table data and status badges stay on one line; faster idea and profile pages.
-- **Helm:** The chart is published to `oci://ghcr.io/leinad4mind/charts/phpback` for `helm install` and chart dependencies.
+- **Packaging:** The frontend is built into a versioned npm package in GitHub Packages. The deployment ZIP includes it, and the container image installs the same package at build time.
+- **Helm:** The chart pins the release image digest and is published to `oci://ghcr.io/leinad4mind/charts/phpback` for `helm install` and chart dependencies.
 
 ### Upgrading
 
