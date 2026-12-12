@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'label_google_link' => 'Vincular conta Google',
+    'message_google_linked' => 'Conta Google vinculada.',
+    'error_google_link' => 'Não foi possível vincular a conta Google. Tente novamente no seu perfil.',
+    'error_google_existing_account' => 'Entre na sua conta PHPBack e vincule o Google no seu perfil.',
     'label_phpbb_sign_in' => 'Entrar com a conta do fórum',
     'label_phpbb_link' => 'Vincular conta do fórum',
     'text_phpbb_confirm_link' => 'Vincular a conta do fórum %s a esta conta?',

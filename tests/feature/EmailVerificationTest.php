@@ -214,38 +214,27 @@ final class EmailVerificationTest extends CIUnitTestCase
         $this->assertNotNull($users->attemptLogin('member@example.com', 'chosen123'));
     }
 
-    public function testGoogleKeepsThePasswordOfAConfirmedAccount(): void
+    public function testGoogleDoesNotLinkAConfirmedAccountByEmail(): void
     {
         $users = model(UserModel::class);
         $id    = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
         $users->markEmailVerified($id);
 
-        $this->googleCallback('g-sub-1', 'member@example.com')->assertRedirectTo(site_url('/'));
+        $this->googleCallback('g-sub-1', 'member@example.com')->assertRedirectTo(site_url('login/googlelink'));
 
-        $this->assertSame('g-sub-1', $users->find($id)->google_id);
+        $this->assertNull($users->find($id)->google_id);
         $this->assertNotNull($users->attemptLogin('member@example.com', 'secret123'));
         $this->assertSame([], $this->mails);
     }
 
-    public function testGoogleTakesOverAnUnconfirmedAccountFromWhoeverRegisteredIt(): void
+    public function testGoogleDoesNotLinkAnUnconfirmedForumAccountByEmail(): void
     {
         $users = model(UserModel::class);
-        $id    = (int) $users->createUser('Squatter', 'victim@example.com', 'squatter1', 10);
-        $squatterToken   = model(RememberTokenModel::class)->issue($id);
-        $squatterSession = $this->session($id, $users);
-
-        $this->googleCallback('g-victim', 'victim@example.com')->assertRedirectTo(site_url('/'));
-
-        $user = $users->find($id);
-        $this->assertSame('g-victim', $user->google_id);
-        $this->assertTrue(UserModel::isEmailVerified($user));
-        $this->assertNull($users->attemptLogin('victim@example.com', 'squatter1'), 'the old password no longer works');
-        $this->assertNull(model(RememberTokenModel::class)->verifyCookie($squatterToken));
-        $this->withSession($squatterSession)->get('postidea')->assertRedirectTo(site_url('login'));
-
-        $this->assertCount(1, $this->mails);
-        $this->assertSame('victim@example.com', $this->mails[0]['to']);
-        $this->assertStringContainsString('password was removed', $this->mails[0]['message']);
+        $user = $users->createPhpbbMember(42, 'Unconfirmed member', 'member@example.com', 10);
+        $this->googleCallback('g-new', 'member@example.com')->assertRedirectTo(site_url('login/googlelink'));
+        $this->assertNull($users->find((int) $user->id)->google_id);
+        $this->assertFalse(UserModel::isEmailVerified($users->find((int) $user->id)));
+        $this->assertSame([], $this->mails);
     }
 
     public function testGoogleRefusesAnEmailLinkedToAnotherGoogleAccount(): void
@@ -254,17 +243,25 @@ final class EmailVerificationTest extends CIUnitTestCase
         $id    = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
         $users->linkGoogle($id, 'g-original');
 
-        $this->googleCallback('g-other', 'member@example.com')->assertRedirectTo(site_url('login/googlefail'));
+        $this->googleCallback('g-other', 'member@example.com')->assertRedirectTo(site_url('login/googlelink'));
         $this->assertSame('g-original', $users->find($id)->google_id);
     }
 
     public function testGoogleRegistrationIsConfirmedAndHasNoPassword(): void
     {
-        $this->googleCallback('g-new', 'fresh@example.com')->assertRedirectTo(site_url('/'));
+        $this->googleCallback('g-new', 'fresh@gmail.com')->assertRedirectTo(site_url('/'));
 
-        $user = model(UserModel::class)->findByEmail('fresh@example.com');
+        $user = model(UserModel::class)->findByEmail('fresh@gmail.com');
         $this->assertTrue(UserModel::isEmailVerified($user));
         $this->assertFalse(UserModel::hasPassword($user));
+    }
+
+    public function testGoogleRegistrationConfirmsThirdPartyEmailLocally(): void
+    {
+        $this->googleCallback('g-new', 'fresh@example.com')->assertRedirectTo(site_url('/'));
+        $user = model(UserModel::class)->findByEmail('fresh@example.com');
+        $this->assertFalse(UserModel::isEmailVerified($user));
+        $this->assertStringContainsString('/verify-email/', $this->mails[0]['message']);
     }
 
     /** @return array<string, mixed> */

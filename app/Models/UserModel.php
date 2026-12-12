@@ -50,6 +50,24 @@ class UserModel extends Model
         return $this->update($userId, ['google_id' => $googleId]);
     }
 
+    public function connectGoogle(object $user, string $googleId): bool
+    {
+        $updated = $this->builder()->where('id', (int) $user->id)->where('pass', $user->pass)
+            ->where('google_id', null)->update(['google_id' => $googleId]);
+
+        return $updated && $this->db->affectedRows() === 1;
+    }
+
+    public function createGoogleMember(string $googleId, string $name, string $email, int $votes, bool $emailVerified): ?object
+    {
+        $credentials = ['google_id' => $googleId];
+        if ($emailVerified && $this->db->fieldExists('email_verified_at', $this->table)) {
+            $credentials['email_verified_at'] = date('Y-m-d H:i:s');
+        }
+
+        return $this->createExternalMember($credentials, $name, $email, $votes);
+    }
+
     public function hasPhpbbIdentityColumn(): bool
     {
         return $this->db->fieldExists('phpbb_user_id', $this->table);
@@ -62,8 +80,12 @@ class UserModel extends Model
 
     public function createPhpbbMember(int $phpbbUserId, string $name, string $email, int $votes): ?object
     {
-        $id = $this->insert([
-            'phpbb_user_id' => $phpbbUserId,
+        return $this->createExternalMember(['phpbb_user_id' => $phpbbUserId], $name, $email, $votes);
+    }
+
+    private function createExternalMember(array $credentials, string $name, string $email, int $votes): ?object
+    {
+        $id = $this->insert($credentials + [
             'name'          => $name,
             'email'         => self::normalizeEmail($email),
             'pass'          => '',

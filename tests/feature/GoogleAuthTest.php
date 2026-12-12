@@ -160,7 +160,7 @@ final class GoogleAuthTest extends CIUnitTestCase
         $this->assertSame('linked@example.com', session()->get('email'));
     }
 
-    public function testCallbackAutoLinksExistingUserByEmail(): void
+    public function testEmailCollisionRequiresAnExplicitLinkFromTheLocalAccount(): void
     {
         $this->enableGoogle();
         $users = model(UserModel::class);
@@ -174,9 +174,27 @@ final class GoogleAuthTest extends CIUnitTestCase
         $result = $this->withSession(['oauth2_state' => 's', 'oauth2_verifier' => 'v'])
             ->get('auth/google/callback', ['state' => 's', 'code' => 'abc']);
 
-        $result->assertRedirectTo(site_url('/'));
-        $this->assertTrue((bool) session()->get('isLoggedIn'));
-        $this->assertSame('g-sub-2', $users->find($id)->google_id, 'google_id must be persisted on the matched account');
+        $result->assertRedirectTo(site_url('login/googlelink'));
+        $this->assertNull(session()->get('isLoggedIn'));
+        $this->assertNull($users->find($id)->google_id);
+
+        $owner = ['isLoggedIn' => true, 'userid' => (int) $id, 'auth_stamp' => phpback_auth_stamp($users->find($id))];
+        $this->withSession($owner)->post('auth/google/link')->assertRedirect();
+        $state = session()->get('oauth2_state');
+        $flow = [
+            'oauth2_state' => $state,
+            'oauth2_verifier' => session()->get('oauth2_verifier'),
+            'oauth2_owner' => session()->get('oauth2_owner'),
+            'oauth2_owner_stamp' => session()->get('oauth2_owner_stamp'),
+        ];
+        $this->mockGoogleHttp([
+            '{"access_token":"tok123"}',
+            '{"sub":"g-sub-2","email":"Existing@Example.com","email_verified":true}',
+        ]);
+        $this->withSession($owner + $flow)->get('auth/google/callback', ['state' => $state, 'code' => 'abc'])
+            ->assertRedirectTo(site_url('profile/' . $id));
+        $this->assertSame('g-sub-2', $users->find($id)->google_id);
+        $this->assertNotNull($users->attemptLogin('existing@example.com', 'secret123'));
     }
 
     public function testCallbackAutoRegistersNewUser(): void

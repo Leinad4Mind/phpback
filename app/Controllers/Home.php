@@ -232,6 +232,7 @@ class Home extends BaseController
 
         if (is_logged_in() && (int) $user->id === current_user_id()) {
             $data['votes'] = $this->userVotes((int) $user->id);
+            $data['googleEnabled'] = $this->googleEnabled();
             $data['phpbbEnabled'] = $this->phpbbEnabled();
             $data['phpbbPending'] = $data['phpbbEnabled'] ? PhpbbAuth::pendingLink((int) $user->id) : null;
         }

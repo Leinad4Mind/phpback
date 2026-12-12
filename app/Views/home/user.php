@@ -67,6 +67,26 @@
 <div class="bg-card text-card-foreground rounded-lg border shadow-sm p-6 mb-8">
     <h3 class="text-xl font-bold mb-4"><?= esc($lang['label_account_settings']) ?></h3>
 
+    <?php if ($googleMessage = session()->getFlashdata('googleLinkMessage')): ?>
+        <p role="<?= $googleMessage === 'message_google_linked' ? 'status' : 'alert' ?>" class="mb-4 rounded-md border bg-muted p-3 text-sm">
+            <?= esc($lang[$googleMessage] ?? $lang['error_google_link']) ?>
+        </p>
+    <?php endif; ?>
+    <?php if (! empty($googleEnabled)): ?>
+        <div class="mb-6 border-b pb-4">
+            <?php if (($user->google_id ?? null) !== null): ?>
+                <p class="text-sm"><?= esc($lang['message_google_linked']) ?></p>
+            <?php else: ?>
+                <form method="post" action="<?= esc(site_url('auth/google/link'), 'attr') ?>">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="h-9 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <?= esc($lang['label_google_link']) ?>
+                    </button>
+                </form>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
     <?php if ($phpbbMessage = session()->getFlashdata('phpbbSsoMessage')): ?>
         <p role="<?= $phpbbMessage === 'message_phpbb_linked' ? 'status' : 'alert' ?>" class="mb-4 rounded-md border bg-muted p-3 text-sm">
             <?= esc($lang[$phpbbMessage] ?? $lang['error_phpbb_login']) ?>

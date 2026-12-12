@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'label_google_link' => 'Ligar conta Google',
+    'message_google_linked' => 'Conta Google ligada.',
+    'error_google_link' => 'Não foi possível ligar a conta Google. Tente novamente no seu perfil.',
+    'error_google_existing_account' => 'Inicie sessão na sua conta PHPBack e ligue o Google no seu perfil.',
     'label_phpbb_sign_in' => 'Entrar com a conta do fórum',
     'label_phpbb_link' => 'Ligar conta do fórum',
     'text_phpbb_confirm_link' => 'Queres ligar a conta do fórum %s a esta conta?',

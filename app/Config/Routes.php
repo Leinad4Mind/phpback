@@ -54,6 +54,7 @@ $routes->get('register/(:segment)', 'Home::register/$1');
 // the flow is protected by the session-bound `state` value plus PKCE.
 $routes->get('auth/google', 'Auth::google');
 $routes->get('auth/google/callback', 'Auth::googleCallback');
+$routes->post('auth/google/link', 'Auth::googleLink', ['filter' => 'login']);
 $routes->get('auth/phpbb', 'PhpbbAuth::login');
 $routes->get('auth/phpbb/callback', 'PhpbbAuth::callback');
 $routes->post('auth/phpbb/link', 'PhpbbAuth::link', ['filter' => 'login']);

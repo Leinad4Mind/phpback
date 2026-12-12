@@ -2,11 +2,10 @@
 
 namespace App\Controllers;
 
-use App\Models\EmailVerificationModel;
 use App\Models\LogModel;
-use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
@@ -28,6 +27,21 @@ class Auth extends BaseController
             return redirect()->to('/');
         }
 
+        return $this->startGoogle(null);
+    }
+
+    public function googleLink()
+    {
+        $user = model(UserModel::class)->find((int) current_user_id());
+        if ($user === null || ($user->google_id ?? null) !== null) {
+            return $this->googleLinkResult((int) current_user_id(), false);
+        }
+
+        return $this->startGoogle($user);
+    }
+
+    private function startGoogle(?object $owner): ResponseInterface
+    {
         [$clientId, $clientSecret] = $this->credentials();
         if ($clientId === '' || $clientSecret === '') {
             return redirect()->to('login');
@@ -39,9 +53,14 @@ class Auth extends BaseController
 
         $state    = bin2hex(random_bytes(16));
         $verifier = bin2hex(random_bytes(32));
-        session()->set(['oauth2_state' => $state, 'oauth2_verifier' => $verifier]);
+        session()->set([
+            'oauth2_state' => $state,
+            'oauth2_verifier' => $verifier,
+            'oauth2_owner' => $owner === null ? null : (int) $owner->id,
+            'oauth2_owner_stamp' => $owner === null ? null : phpback_auth_stamp($owner),
+        ]);
 
-        return redirect()->to(self::AUTH_ENDPOINT . '?' . http_build_query([
+        $parameters = [
             'client_id'             => $clientId,
             'redirect_uri'          => base_url('auth/google/callback'),
             'response_type'         => 'code',
@@ -49,12 +68,18 @@ class Auth extends BaseController
             'state'                 => $state,
             'code_challenge'        => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
             'code_challenge_method' => 'S256',
-        ]));
+        ];
+        if ($owner !== null) {
+            $parameters['prompt'] = 'select_account';
+        }
+
+        return redirect()->to(self::AUTH_ENDPOINT . '?' . http_build_query($parameters));
     }
 
     public function googleCallback()
     {
-        if (is_logged_in()) {
+        $ownerId = session()->get('oauth2_owner');
+        if ($ownerId === null && is_logged_in()) {
             return redirect()->to('/');
         }
 
@@ -67,7 +92,21 @@ class Auth extends BaseController
         $session  = session();
         $expected = (string) $session->get('oauth2_state');
         $verifier = (string) $session->get('oauth2_verifier');
-        $session->remove(['oauth2_state', 'oauth2_verifier']); // one-time use
+        $ownerStamp = $session->get('oauth2_owner_stamp');
+        $session->remove(['oauth2_state', 'oauth2_verifier', 'oauth2_owner', 'oauth2_owner_stamp']);
+
+        $users = model(UserModel::class);
+        $owner = null;
+        if ($ownerId !== null) {
+            if ($ownerId !== current_user_id() || ! is_logged_in()) {
+                return $this->fail('account association lost its local session');
+            }
+            $owner = $users->find($ownerId);
+            if ($owner === null || $ownerStamp !== phpback_auth_stamp($owner)
+                || ! phpback_session_current($owner) || UserModel::activeBanDays($owner) !== null) {
+                return $this->googleLinkResult($ownerId, false);
+            }
+        }
 
         if ($this->request->getGet('error') !== null) {
             return $this->fail('provider returned error: ' . (string) $this->request->getGet('error'));
@@ -94,29 +133,35 @@ class Auth extends BaseController
             return $this->fail('userinfo fetch failed');
         }
 
-        $sub      = (string) ($info['sub'] ?? '');
-        $email    = mb_strtolower(trim((string) ($info['email'] ?? '')));
+        $sub      = $info['sub'] ?? '';
+        $email    = UserModel::normalizeEmail(is_string($info['email'] ?? null) ? $info['email'] : '');
         $verified = ($info['email_verified'] ?? false) === true || ($info['email_verified'] ?? '') === 'true';
-        if ($sub === '' || $email === '' || ! $verified) {
-            return $this->fail('missing sub/email or email not verified');
+        if (! is_string($sub) || $sub === '' || strlen($sub) > 255) {
+            return $this->fail('missing Google identity');
+        }
+        if ($owner !== null) {
+            try {
+                $linked = $users->findByGoogleId($sub) === null && $users->connectGoogle($owner, $sub);
+            } catch (DatabaseException) {
+                $linked = false;
+            }
+
+            return $this->googleLinkResult($ownerId, $linked);
         }
 
-        $users = model(UserModel::class);
         $user  = $users->findByGoogleId($sub);
 
         if ($user === null) {
-            $existing = $users->findByEmail($email);
-            if ($existing !== null && ($existing->google_id ?? null) !== null) {
-                // Already linked to a different Google account.
-                return $this->fail('email belongs to an account linked to another Google identity');
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255 || ! $verified) {
+                return $this->fail('missing or unverified Google email');
             }
-            if ($existing !== null) {
-                $user = $this->linkExistingAccount($existing, $sub);
-            } else {
-                $user = $this->registerGoogleUser($sub, $email, (string) ($info['name'] ?? ''));
-                if ($user === null) {
-                    return $this->fail('auto-registration failed');
-                }
+            if ($users->findByEmail($email) !== null) {
+                return redirect()->to(site_url('login/googlelink'));
+            }
+            $trustedEmail = str_ends_with($email, '@gmail.com') || (is_string($info['hd'] ?? null) && $info['hd'] !== '');
+            $user = $this->registerGoogleUser($sub, $email, is_string($info['name'] ?? null) ? $info['name'] : '', $trustedEmail);
+            if ($user === null) {
+                return $this->fail('auto-registration failed');
             }
         }
 
@@ -186,49 +231,14 @@ class Auth extends BaseController
         }
     }
 
-    /**
-     * Links Google to the account that has its (Google-verified) address.
-     *
-     * A confirmed account keeps its password. An unconfirmed one may have been
-     * registered by someone else with this address, so its password is
-     * removed, its remember-me tokens revoked and, as the password hash
-     * changes, every other session signed out; the owner is told by email.
-     */
-    private function linkExistingAccount(object $user, string $sub): object
+    private function googleLinkResult(int $id, bool $linked): ResponseInterface
     {
-        $users  = model(UserModel::class);
-        $userId = (int) $user->id;
-        $users->linkGoogle($userId, $sub);
-
-        if (! UserModel::isEmailVerified($user)) {
-            $hadPassword = UserModel::hasPassword($user);
-            $users->markEmailVerified($userId);
-            $users->removePassword($userId);
-            model(RememberTokenModel::class)->clearForUser($userId);
-            $verifications = model(EmailVerificationModel::class);
-            if ($verifications->isAvailable()) {
-                $verifications->clearForUser($userId);
-            }
-
-            if ($hadPassword) {
-                $lang  = $this->langArray();
-                $title = (string) (model(SettingModel::class)->get('title') ?: 'PHPBack');
-                $this->sendMail(
-                    sprintf($lang['mail_google_linked_body'], $title, base_url('profile/' . $userId)),
-                    sprintf($lang['mail_google_linked_subject'], $title),
-                    (string) $user->email
-                );
-            }
-        }
-
-        return $users->findUser($userId);
+        return redirect()->to(site_url('profile/' . $id))
+            ->with('googleLinkMessage', $linked ? 'message_google_linked' : 'error_google_link')
+            ->setHeader('Cache-Control', 'no-store')->setHeader('Referrer-Policy', 'no-referrer');
     }
 
-    /**
-     * Mirrors Action::register() defaults. Google verified the address, and
-     * the account has no password until its owner sets one from the profile.
-     */
-    private function registerGoogleUser(string $sub, string $email, string $name): ?object
+    private function registerGoogleUser(string $sub, string $email, string $name, bool $emailVerified): ?object
     {
         $settings = model(SettingModel::class);
         $users    = model(UserModel::class);
@@ -236,22 +246,27 @@ class Auth extends BaseController
         $name  = trim($name) !== '' ? trim($name) : (string) strstr($email, '@', true);
         $votes = (int) ($settings->get('maxvotes') ?: 10);
 
-        $newId = $users->createUser($name, $email, bin2hex(random_bytes(32)), $votes, 0);
-        if ($newId === false) {
+        try {
+            $user = $users->createGoogleMember($sub, mb_substr($name, 0, 100), $email, max(1, $votes), $emailVerified);
+        } catch (DatabaseException) {
+            return $users->findByGoogleId($sub);
+        }
+        if ($user === null) {
             return null;
         }
-        $users->linkGoogle((int) $newId, $sub);
-        $users->removePassword((int) $newId);
-        $users->markEmailVerified((int) $newId);
 
         $lang = $this->langArray();
         model(LogModel::class)->add((($lang['log_user_registered'] ?? '') ?: 'New user') . ": {$name}({$email})", 'general', 0);
 
         $title   = (string) ($settings->get('title') ?: 'PHPBack');
         $message = "Welcome to our feedback: {$title}\n\nYour account has been created for {$email}.\n\nPlease log in here: " . base_url('login') . "\n";
-        $this->sendMail($message, "New account - {$title}", $email);
+        if ($emailVerified) {
+            $this->sendMail($message, "New account - {$title}", $email);
+        } else {
+            $this->sendVerificationEmail($user);
+        }
 
-        return $users->findUser((int) $newId);
+        return $user;
     }
 
     /**
