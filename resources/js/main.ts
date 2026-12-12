@@ -12,6 +12,7 @@ import WysiwygEditorIsland from './components/WysiwygEditorIsland.vue';
 import ConfirmActionIsland from './components/ConfirmActionIsland.vue';
 import PasswordToggle from './components/PasswordToggle.vue';
 import IdeaPreviewIsland from './components/IdeaPreviewIsland.vue';
+import { initIdeaDraft } from './lib/ideaDraft';
 
 // Define a registry of island components
 const components: Record<string, Component> = {
@@ -49,4 +50,7 @@ export function mountIslands(root: ParentNode = document): void {
 
 // Scan the DOM for island mount points. (The dark-mode class is applied by an
 // inline script in the layout <head> to avoid a flash of the wrong theme.)
-document.addEventListener('DOMContentLoaded', () => mountIslands());
+document.addEventListener('DOMContentLoaded', () => {
+    initIdeaDraft();
+    mountIslands();
+});

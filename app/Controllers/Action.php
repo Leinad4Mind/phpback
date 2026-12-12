@@ -337,7 +337,13 @@ class Action extends BaseController
 
         $this->notifyAdminsOfNewIdea($ideas->getIdea($ideaId));
 
-        return redirect()->to(base_url('profile/' . $userId));
+        $redirect = redirect()->to(base_url('profile/' . $userId));
+        $revision = $this->request->getPost('draft_revision');
+        if (is_string($revision) && preg_match('/\A[0-9a-f]{32}\z/', $revision)) {
+            $redirect->with('publishedIdeaDraft', $revision);
+        }
+
+        return $redirect;
     }
 
     public function editIdea($id)

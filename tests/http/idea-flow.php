@@ -50,7 +50,7 @@ final class LabClient
         curl_setopt($this->client, CURLOPT_HTTPHEADER, $json ? ['Accept: application/json'] : []);
         $body = $this->request($path, $json ? 200 : 303);
         curl_setopt($this->client, CURLOPT_HTTPHEADER, []);
-        $this->token = '';
+        $this->token = $json ? (json_decode($body, true)['csrfHash'] ?? '') : '';
 
         return $body;
     }
@@ -167,17 +167,24 @@ try {
 
     $category = find('/<option value="([1-9][0-9]*)"[^>]*>\s*Lab category\s*</', $user->get('/postidea'), 'Lab category missing from the idea form.');
     $image = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLBeAAAAABJRU5ErkJggg==', true);
+    $revision = bin2hex(random_bytes(16));
+    $description = '<p>Please add <a href="https://example.invalid/shortcuts">keyboard shortcuts</a> for common actions.</p>';
+    $preview = json_decode($user->post('/action/preview-idea', ['description' => $description], true), true, flags: JSON_THROW_ON_ERROR);
+    check($preview['success'] && str_contains($preview['description'], 'href="https://example.invalid/shortcuts"'), 'The preview did not preserve the link.');
     $user->post('/action/newidea', [
         'title' => $title,
-        'description' => 'Please add keyboard shortcuts for common actions.',
+        'description' => $description,
         'category' => $category,
         'tags' => 'usability, keyboard',
         'attachment' => new CURLStringFile($image, 'shortcut.png', 'image/png'),
+        'draft_revision' => $revision,
     ]);
     check(str_starts_with($user->redirectPath, '/profile/'), 'Idea submission did not redirect to the profile.');
     $memberProfile = $user->redirectPath;
     $ideaLink = '~href="[^"]*/idea/([0-9]+)[^"]*"[^>]*>\s*' . preg_quote($title, '~') . '\s*</a>~';
-    $ideaId = (int) find($ideaLink, $user->get($memberProfile), 'Created idea missing from the profile.');
+    $profilePage = $user->get($memberProfile);
+    check(str_contains($profilePage, 'data-draft-revision="' . $revision . '"'), 'Publishing did not acknowledge the submitted draft revision.');
+    $ideaId = (int) find($ideaLink, $profilePage, 'Created idea missing from the profile.');
     $ideaPath = '/idea/' . $ideaId;
     $editForm = $user->get('/editidea/' . $ideaId);
     $version = find('/name="version" value="([^"]+)"/', $editForm, 'Idea edit form is missing its version.');

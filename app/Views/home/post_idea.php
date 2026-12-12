@@ -48,8 +48,12 @@
     </div>
     <?php endif; ?>
 
-    <form name="post-idea-form" method="post" action="<?= base_url('action/newidea') ?>" enctype="multipart/form-data" class="space-y-6">
+    <form name="post-idea-form" method="post" action="<?= base_url('action/newidea') ?>" enctype="multipart/form-data" class="space-y-6"
+          data-idea-draft="<?= esc(base_url('profile/' . current_user_id()), 'attr') ?>"
+          data-draft-url="<?= esc(site_url('postidea'), 'attr') ?>"
+          <?= $POST !== [] ? 'data-idea-retry' : '' ?>>
         <?= csrf_field() ?>
+        <input type="hidden" name="draft_revision" value="<?= esc($POST['draft_revision'] ?? '', 'attr') ?>">
         
         <div class="space-y-2">
             <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_idea_title']) ?></label>
@@ -61,7 +65,7 @@
             <select name="category" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
                 <option value=""><?= esc($lang['text_select_category']) ?></option>
                 <?php foreach ($categories as $cat): ?>
-                <option value="<?= (int) $cat->id ?>" <?= ((string) ($POST['catid'] ?? '') === (string) $cat->id) ? 'selected="selected"' : '' ?>><?= esc($cat->name) ?></option>
+                <option value="<?= (int) $cat->id ?>" <?= ($POST['category'] ?? '') === (string) $cat->id ? 'selected="selected"' : '' ?>><?= esc($cat->name) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -70,7 +74,7 @@
             <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_description']) ?></label>
             <div data-vue-component="WysiwygEditorIsland" data-props="<?= esc(json_encode([
                 'name' => 'description',
-                'initialContent' => $POST['desc'] ?? '',
+                'initialContent' => purify_html($POST['description'] ?? ''),
                 'placeholder' => $lang['text_write_idea'] ?? 'Write your idea description here...',
                 'minlength' => 20,
                 'maxlength' => 1500,
@@ -85,7 +89,7 @@
             <div data-vue-component="TagsInputIsland" data-props="<?= esc(json_encode([
                 'inputName' => 'tags',
                 'placeholder' => $lang['text_add_tag'],
-                'initialTags' => ''
+                'initialTags' => $POST['tags'] ?? ''
             ]), 'attr') ?>"></div>
         </div>
         
@@ -97,6 +101,14 @@
         </div>
         
         <div class="pt-4 border-t space-y-3">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <p role="status" data-idea-draft-status
+                   data-saved-message="<?= esc($lang['text_idea_draft_saved'], 'attr') ?>"
+                   data-error-message="<?= esc($lang['error_idea_draft_storage'], 'attr') ?>"></p>
+                <button hidden type="button" class="hover:text-foreground underline" data-idea-draft-discard>
+                    <?= esc($lang['label_discard_idea_draft']) ?>
+                </button>
+            </div>
             <div data-vue-component="IdeaPreviewIsland" data-props="<?= esc(json_encode([
                 'endpoint' => site_url('action/preview-idea'),
                 'csrfTokenName' => csrf_token(),

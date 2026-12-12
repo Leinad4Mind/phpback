@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText } from '@/components/ui/tags-input'
 
 const props = defineProps<{
@@ -14,17 +14,15 @@ if (props.initialTags) {
   tags.value = props.initialTags.split(',').map(t => t.trim()).filter(t => t.length > 0)
 }
 
-const joinedTags = ref(tags.value.join(','))
-
-watch(tags, (newTags) => {
-  joinedTags.value = newTags.join(',')
-}, { deep: true })
+const joinedTags = computed(() => tags.value.join(','))
+const field = ref<HTMLInputElement>()
+watch(joinedTags, () => field.value?.dispatchEvent(new Event('input', { bubbles: true })), { flush: 'post' })
 </script>
 
 <template>
   <div>
     <!-- Hidden input that submits the comma-separated string back to CI4 -->
-    <input type="hidden" :name="props.inputName || 'tags'" :value="joinedTags">
+    <input ref="field" type="hidden" :name="props.inputName || 'tags'" :value="joinedTags">
     
     <TagsInput v-model="tags" class="w-full">
       <TagsInputItem v-for="tag in tags" :key="tag" :value="tag">

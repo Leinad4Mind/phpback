@@ -4,6 +4,11 @@
 <?php $isOwner = is_logged_in() && (int) $user->id === current_user_id(); ?>
 <?php $err = (int) (session('error') ?? $error); ?>
 
+<?php if ($isOwner && ($draftRevision = session()->getFlashdata('publishedIdeaDraft'))): ?>
+    <span hidden data-clear-idea-draft="<?= esc(base_url('profile/' . $user->id), 'attr') ?>"
+          data-draft-revision="<?= esc($draftRevision, 'attr') ?>"></span>
+<?php endif; ?>
+
 <!-- Breadcrumbs -->
 <nav class="flex text-sm text-muted-foreground mb-6" aria-label="Breadcrumb">
     <ol class="inline-flex items-center space-x-1 md:space-x-3">

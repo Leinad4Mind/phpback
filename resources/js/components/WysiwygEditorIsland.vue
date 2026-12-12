@@ -30,6 +30,8 @@ const emit = defineEmits<{
 }>()
 
 const content = ref(props.modelValue ?? props.initialContent ?? '')
+const field = ref<HTMLTextAreaElement>()
+watch(content, () => field.value?.dispatchEvent(new Event('input', { bubbles: true })), { flush: 'post' })
 
 const editor = useEditor({
   content: content.value,
@@ -162,7 +164,8 @@ onBeforeUnmount(() => {
     <EditorContent :editor="editor" class="flex-grow cursor-text" @click="editor?.commands.focus()" />
 
     <!-- Hidden input for form submission -->
-    <textarea 
+    <textarea
+      ref="field"
       v-if="props.name"
       :name="props.name" 
       :required="props.required" 

@@ -257,13 +257,17 @@ class Home extends BaseController
             return redirect()->to('login');
         }
 
+        $posted = [];
+        foreach (['title', 'category', 'description', 'tags', 'draft_revision'] as $field) {
+            $value = old($field, null, false);
+            if (is_string($value)) {
+                $posted[$field] = $value;
+            }
+        }
+
         $data            = $this->defaultData();
         $data['error']   = $error;
-        $data['POST']    = [
-            'title' => old('title', ''),
-            'catid' => old('catid', ''),
-            'desc'  => old('desc', ''),
-        ];
+        $data['POST']    = $posted;
         $data['tagsAll'] = model(TagModel::class)->allTags();
 
         return $this->render('home/post_idea', $data);
