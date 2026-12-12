@@ -305,6 +305,7 @@ return [
     'label_resend_confirmation' => 'Send a new link',
     'message_confirmation_sent' => 'A new confirmation link is on its way.',
     'message_email_verified' => 'Thank you, your email address is confirmed.',
+    'error_confirm_to_post' => 'Confirm your email address to post ideas and comments: open the link we sent you, or ask for a new one below.',
     'error_email_verification' => 'This confirmation link is invalid or has expired. Sign in to get a new one.',
     'mail_verify_subject' => 'Confirm your email address - %s',
     'mail_verify_body' => "Welcome to %1\$s!\n\nPlease confirm your email address by opening this link within 48 hours:\n%2\$s\n\nIf you did not create this account, you can ignore this email.\n",

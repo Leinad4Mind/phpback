@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\CategoryModel;
+use App\Models\CommentModel;
 use App\Models\EmailVerificationModel;
+use App\Models\IdeaModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
@@ -97,6 +100,48 @@ final class EmailVerificationTest extends CIUnitTestCase
 
         $users->markEmailVerified($id);
         $this->withSession($session)->get('/')->assertDontSee('Please confirm your email address');
+    }
+
+    public function testOnlyConfirmedMembersPublish(): void
+    {
+        $users   = model(UserModel::class);
+        $id      = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
+        $session = $this->session($id, $users);
+        $catId   = model(CategoryModel::class)->addCategory('General', 'd');
+        $ideas   = model(IdeaModel::class);
+        $ideaId  = $ideas->addIdea('An idea written before', 'A description long enough to be accepted.', $id, $catId);
+        $ideas->update($ideaId, ['status' => 'considered']);
+        $idea = ['title' => 'A brand new idea here', 'description' => 'A description long enough to be accepted.', 'category' => $catId];
+
+        $this->withSession($session)->get('postidea')->assertSessionHas('emailVerification', 'error_confirm_to_post');
+        $this->withSession($session)->post('action/newidea', $idea)->assertSessionHas('emailVerification', 'error_confirm_to_post');
+        $comment = $this->withSession($session)->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('action/comment', ['idea_id' => $ideaId, 'content' => 'Hello']);
+        $comment->assertStatus(403);
+        $comment->assertJSONFragment(['success' => false, 'error' => 'Confirm your email address to post ideas and comments: open the link we sent you, or ask for a new one below.']);
+        $this->withSession($session)->get('editidea/' . $ideaId)->assertStatus(403);
+        $this->assertSame(1, $ideas->where('authorid', $id)->countAllResults());
+        $this->assertSame(0, model(CommentModel::class)->countForIdea($ideaId));
+
+        $users->markEmailVerified($id);
+        $this->withSession($session)->get('postidea')->assertOK();
+        $this->withSession($session)->post('action/newidea', $idea);
+        $this->withSession($session)->post('action/comment', ['idea_id' => $ideaId, 'content' => 'Hello']);
+        $this->withSession($session)->get('editidea/' . $ideaId)->assertOK();
+        $this->assertSame(2, $ideas->where('authorid', $id)->countAllResults());
+        $this->assertSame(1, model(CommentModel::class)->countForIdea($ideaId));
+    }
+
+    public function testAdministratorsPublishWithoutConfirming(): void
+    {
+        $users = model(UserModel::class);
+        $id    = (int) $users->createUser('Team', 'team@example.com', 'secret123', 10, 1);
+        $catId = model(CategoryModel::class)->addCategory('General', 'd');
+        $ideaId = model(IdeaModel::class)->addIdea('An idea to answer here', 'A description long enough to be accepted.', $id, $catId);
+
+        $this->withSession(['isadmin' => 1] + $this->session($id, $users))
+            ->post('action/comment', ['idea_id' => $ideaId, 'content' => 'Team reply']);
+        $this->assertSame(1, model(CommentModel::class)->countForIdea($ideaId));
     }
 
     public function testAccountWithoutPasswordSetsOneWithoutTheOldOne(): void

@@ -40,6 +40,7 @@ final class IdeaFlowTest extends CIUnitTestCase
         model(SettingModel::class)->insert(['name' => 'title', 'value' => 'PHPBack']);
         model(UserModel::class)->createUser('Founder', 'founder@example.com', 'secret123', 10, 3);
         $this->userId = (int) model(UserModel::class)->createUser('U', 'u@example.com', 'secret123', 10, 0);
+        model(UserModel::class)->markEmailVerified($this->userId); // only confirmed members can publish
         $this->catId  = model(CategoryModel::class)->addCategory('General', 'd');
     }
 
@@ -86,6 +87,7 @@ final class IdeaFlowTest extends CIUnitTestCase
         $this->withSession($admin)->post('adminaction/ideastatus', ['id' => $idea, 'status' => 'considered']);
 
         $member = model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+        model(UserModel::class)->markEmailVerified((int) $member);
         $this->withSession(['userid' => (int) $member] + $this->session())
             ->post('action/comment', ['idea_id' => $idea, 'content' => 'A response from a member']);
         $this->withSession($admin)->post('action/comment', ['idea_id' => $idea, 'content' => 'A response from the team']);

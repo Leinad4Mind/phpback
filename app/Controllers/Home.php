@@ -253,6 +253,9 @@ class Home extends BaseController
         if ($response = $this->checkBan()) {
             return $response;
         }
+        if (is_logged_in() && ! $this->canPublish()) {
+            return redirect()->to('/')->with('emailVerification', 'error_confirm_to_post');
+        }
         if (! is_logged_in()) {
             return redirect()->to('login');
         }

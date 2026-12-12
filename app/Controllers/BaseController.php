@@ -152,6 +152,26 @@ abstract class BaseController extends Controller
             || (is_logged_in() && current_user_id() === (int) $idea->authorid);
     }
 
+    /**
+     * Publishing (ideas, comments, edits) needs a confirmed email address, so
+     * nobody can post under an address they do not own. Administrators are
+     * appointed by other administrators and are exempt.
+     */
+    protected function canPublish(): bool
+    {
+        $userId = current_user_id();
+        if (! is_logged_in() || $userId === null) {
+            return false;
+        }
+        if (is_admin(1)) {
+            return true;
+        }
+
+        $user = model(UserModel::class)->findUser($userId);
+
+        return $user !== null && UserModel::isEmailVerified($user);
+    }
+
     protected function canEditIdea(object $idea): bool
     {
         $userId = current_user_id();
@@ -167,7 +187,7 @@ abstract class BaseController extends Controller
         $ban = (int) $user->banned;
 
         return $ban !== -1 && $ban <= (int) date('Ymd')
-            && ($userId === (int) $idea->authorid || (int) $user->isadmin >= 1);
+            && ((int) $user->isadmin >= 1 || ($userId === (int) $idea->authorid && UserModel::isEmailVerified($user)));
     }
 
     /**

@@ -32,6 +32,7 @@ final class SecurityTest extends CIUnitTestCase
     public function testStoredIdeaTitleIsEscapedOnOutput(): void
     {
         $userId = (int) model(UserModel::class)->createUser('A', 'a@example.com', 'secret123', 10, 0);
+        model(UserModel::class)->markEmailVerified($userId); // only confirmed members can publish
         $catId  = model(CategoryModel::class)->addCategory('General', 'd');
 
         $this->withSession($this->sessionFor($userId))->post('action/newidea', [
@@ -51,6 +52,7 @@ final class SecurityTest extends CIUnitTestCase
     public function testCommentContentIsEscapedOnOutput(): void
     {
         $userId = (int) model(UserModel::class)->createUser('A', 'a@example.com', 'secret123', 10, 0);
+        model(UserModel::class)->markEmailVerified($userId); // only confirmed members can publish
         $catId  = model(CategoryModel::class)->addCategory('General', 'd');
         $ideaId = model(IdeaModel::class)->addIdea('An idea to comment on', 'desc long enough here', $userId, $catId);
         model(IdeaModel::class)->update($ideaId, ['status' => 'considered']);

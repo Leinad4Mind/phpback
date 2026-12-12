@@ -281,6 +281,10 @@ class Action extends BaseController
 
     public function newidea()
     {
+        if (! $this->canPublish()) {
+            return redirect()->to('/')->with('emailVerification', 'error_confirm_to_post');
+        }
+
         $userId = current_user_id();
         $title  = trim((string) $this->request->getPost('title'));
         $desc   = trim((string) $this->request->getPost('description'));
@@ -416,6 +420,14 @@ class Action extends BaseController
         $idea = model(IdeaModel::class)->getIdea($ideaId);
         if ($idea === null || ! $this->canViewIdea($idea)) {
             throw PageNotFoundException::forPageNotFound();
+        }
+
+        if (! $this->canPublish()) {
+            if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
+                return $this->response->setStatusCode(403)->setJSON(['success' => false, 'error' => $this->lang('error_confirm_to_post'), 'csrfHash' => csrf_hash()]);
+            }
+
+            return redirect()->to($idea->url)->with('emailVerification', 'error_confirm_to_post');
         }
 
         // Each comment emails the participants: at most 5 at once, then one a minute.

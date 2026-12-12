@@ -305,6 +305,7 @@ return [
     'label_resend_confirmation' => 'Enviar novo link',
     'message_confirmation_sent' => 'Enviamos um novo link de confirmação.',
     'message_email_verified' => 'Obrigado, seu endereço de email está confirmado.',
+    'error_confirm_to_post' => 'Confirme seu endereço de email para publicar ideias e comentários: abra o link que enviamos ou peça um novo abaixo.',
     'error_email_verification' => 'Este link de confirmação é inválido ou expirou. Entre na sua conta para receber um novo.',
     'mail_verify_subject' => 'Confirme seu endereço de email - %s',
     'mail_verify_body' => "Bem-vindo(a) a %1\$s!\n\nConfirme seu endereço de email abrindo este link nas próximas 48 horas:\n%2\$s\n\nSe você não criou esta conta, pode ignorar este email.\n",
