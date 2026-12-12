@@ -318,6 +318,7 @@ return [
     'message_email_verified' => 'Obrigado, seu endereço de email está confirmado.',
     'error_confirm_to_post' => 'Confirme seu endereço de email para publicar, comentar, votar e seguir ideias: abra o link que enviamos ou peça um novo abaixo.',
     'error_email_verification' => 'Este link de confirmação é inválido ou expirou. Entre na sua conta para receber um novo.',
+    'error_verify_external_session' => 'Entre na conta que solicitou a confirmação e abra o link do e-mail novamente.',
     'mail_verify_subject' => 'Confirme seu endereço de email - %s',
     'mail_verify_body' => "Bem-vindo(a) a %1\$s!\n\nConfirme seu endereço de email abrindo este link nas próximas 48 horas:\n%2\$s\n\nSe você não criou esta conta, pode ignorar este email.\n",
     'mail_google_linked_subject' => 'Login com o Google conectado - %s',

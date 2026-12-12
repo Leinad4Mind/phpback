@@ -318,6 +318,7 @@ return [
     'message_email_verified' => 'Thank you, your email address is confirmed.',
     'error_confirm_to_post' => 'Confirm your email address to post, comment, vote and follow ideas: open the link we sent you, or ask for a new one below.',
     'error_email_verification' => 'This confirmation link is invalid or has expired. Sign in to get a new one.',
+    'error_verify_external_session' => 'Sign in to the account that requested this confirmation and open the email link again.',
     'mail_verify_subject' => 'Confirm your email address - %s',
     'mail_verify_body' => "Welcome to %1\$s!\n\nPlease confirm your email address by opening this link within 48 hours:\n%2\$s\n\nIf you did not create this account, you can ignore this email.\n",
     'mail_google_linked_subject' => 'Google sign-in connected - %s',

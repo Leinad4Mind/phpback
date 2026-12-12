@@ -133,6 +133,32 @@ class UserModel extends Model
     }
 
     /**
+     * An email-based recovery establishes the owner of an unconfirmed account.
+     * Discard credentials attached before that proof of email ownership.
+     */
+    public function recoverPassword(int $id, string $newPassword): bool
+    {
+        $user = $this->find($id);
+        if ($user === null) {
+            return false;
+        }
+
+        $changes = ['pass' => password_hash($newPassword, PASSWORD_DEFAULT)];
+        if (property_exists($user, 'email_verified_at')) {
+            $changes['email_verified_at'] = $user->email_verified_at ?? date('Y-m-d H:i:s');
+        }
+        if (! self::isEmailVerified($user)) {
+            foreach (['phpbb_user_id', 'google_id'] as $identity) {
+                if (property_exists($user, $identity)) {
+                    $changes[$identity] = null;
+                }
+            }
+        }
+
+        return $this->update($id, $changes);
+    }
+
+    /**
      * Leaves the account without a password: it signs in with Google until
      * one is set from the profile. An empty hash never verifies.
      */

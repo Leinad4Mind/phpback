@@ -69,6 +69,21 @@ final class EmailVerificationTest extends CIUnitTestCase
         $this->withSession([])->get('verify-email/' . $link[1])->assertSessionHas('emailVerification', 'error_email_verification');
     }
 
+    public function testExternalAccountConfirmationRequiresItsSignedInSession(): void
+    {
+        $users = model(UserModel::class);
+        $user = $users->createPhpbbMember(42, 'Forum member', 'forum@example.com', 10);
+        $id = (int) $user->id;
+        $token = model(EmailVerificationModel::class)->issue($id);
+        $this->withSession([])->get('verify-email/' . $token)
+            ->assertSessionHas('emailVerification', 'error_verify_external_session');
+        $this->assertFalse(UserModel::isEmailVerified($users->find($id)));
+
+        $this->withSession(['userid' => $id, 'isLoggedIn' => true])->get('verify-email/' . $token)
+            ->assertSessionHas('emailVerification', 'message_email_verified');
+        $this->assertTrue(UserModel::isEmailVerified($users->find($id)));
+    }
+
     public function testExpiredOrForgedLinksAreRejected(): void
     {
         $id     = (int) model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);

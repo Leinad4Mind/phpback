@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PasswordResetModel;
+use App\Models\EmailVerificationModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
@@ -119,6 +120,25 @@ final class PasswordResetTest extends CIUnitTestCase
         $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen123']);
 
         $this->assertNotNull($users->attemptLogin('google@example.com', 'chosen123'));
+    }
+
+    public function testRecoveryRevokesUnconfirmedExternalCredentials(): void
+    {
+        $users = model(UserModel::class);
+        $user = $users->createPhpbbMember(42, 'Forum member', 'forum@example.com', 10);
+        $id = (int) $user->id;
+        $users->linkGoogle($id, 'google-pending');
+        $confirmation = model(EmailVerificationModel::class)->issue($id);
+        $token = $this->requestLink('forum@example.com');
+
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen123'])
+            ->assertRedirectTo(site_url('login/passwordreset'));
+
+        $this->assertNull($users->findByPhpbbUserId(42));
+        $this->assertNull($users->findByGoogleId('google-pending'));
+        $this->assertNull(model(EmailVerificationModel::class)->peek($confirmation));
+        $this->assertNotSame(phpback_auth_stamp($user), phpback_auth_stamp($users->find($id)));
+        $this->assertTrue(UserModel::isEmailVerified($users->find($id)));
     }
 
     public function testAMailboxGetsAtMostThreeLinksAnHour(): void

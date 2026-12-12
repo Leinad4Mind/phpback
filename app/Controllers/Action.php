@@ -282,11 +282,14 @@ class Action extends BaseController
 
         $userId = $resets->consume($token);
         $users  = model(UserModel::class);
-        if ($userId === null || ! $users->updatePassword($userId, $new)) {
+        if ($userId === null || ! $users->recoverPassword($userId, $new)) {
             return redirect()->to('login/resetinvalid');
         }
-        $users->markEmailVerified($userId);
         model(RememberTokenModel::class)->clearForUser($userId);
+        $verifications = model(EmailVerificationModel::class);
+        if ($verifications->isAvailable()) {
+            $verifications->clearForUser($userId);
+        }
         if (current_user_id() === $userId) {
             phpback_logout();
         }
@@ -297,7 +300,14 @@ class Action extends BaseController
     /** Confirms the address from the emailed link; works signed in or not. */
     public function verifyEmail(string $token)
     {
-        $userId = model(EmailVerificationModel::class)->consume($token);
+        $verifications = model(EmailVerificationModel::class);
+        $userId = $verifications->peek($token);
+        $user = $userId !== null ? model(UserModel::class)->find($userId) : null;
+        if ($user !== null && (($user->phpbb_user_id ?? null) !== null || ($user->google_id ?? null) !== null)
+            && current_user_id() !== $userId) {
+            return redirect()->to('/')->with('emailVerification', 'error_verify_external_session');
+        }
+        $userId = $verifications->consume($token);
         if ($userId === null || ! model(UserModel::class)->markEmailVerified($userId)) {
             return redirect()->to('/')->with('emailVerification', 'error_email_verification');
         }
