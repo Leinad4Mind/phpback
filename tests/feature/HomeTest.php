@@ -127,4 +127,21 @@ final class HomeTest extends CIUnitTestCase
         $result = $this->get('home');
         $result->assertStatus(301);
     }
+
+    public function testLanguageChangeAppliesWithoutRestartingTheProcess(): void
+    {
+        $settings = model(SettingModel::class);
+        $row      = $settings->where('name', 'language')->first();
+        $id       = $row !== null ? (int) $row->id : (int) $settings->insert(['name' => 'language', 'value' => 'english']);
+
+        $settings->updateValue($id, 'english');
+        $this->withSession([])->get('login')->assertSee('Forgot your password?');
+
+        // Same PHP process, as in a long-running worker.
+        $settings->updateValue($id, 'portuguese-european');
+        $this->withSession([])->get('login')->assertSee('Esqueceu-se da palavra-passe?');
+
+        $settings->updateValue($id, 'english');
+        $this->withSession([])->get('login')->assertSee('Forgot your password?');
+    }
 }

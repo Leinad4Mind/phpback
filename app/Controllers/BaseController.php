@@ -66,22 +66,22 @@ abstract class BaseController extends Controller
      */
     protected function langArray(): array
     {
-        static $cache = null;
-        if ($cache !== null) {
-            return $cache;
+        // One entry per language: a long-running worker (CodeIgniter worker
+        // mode) follows a language change instead of keeping the first one.
+        static $cache = [];
+
+        $language = preg_replace('/[^a-z\-]/', '', strtolower((string) model(SettingModel::class)->get('language') ?: 'english'));
+        if (isset($cache[$language])) {
+            return $cache[$language];
         }
 
-        $language = (string) model(SettingModel::class)->get('language') ?: 'english';
-        $base     = APPPATH . 'Language' . DIRECTORY_SEPARATOR . 'phpback' . DIRECTORY_SEPARATOR;
-
+        $base    = APPPATH . 'Language' . DIRECTORY_SEPARATOR . 'phpback' . DIRECTORY_SEPARATOR;
         $english = is_file($base . 'english.php') ? require $base . 'english.php' : [];
+        $file    = $base . $language . '.php';
 
-        $file = $base . preg_replace('/[^a-z\-]/', '', strtolower($language)) . '.php';
-        if (! is_file($file) || $file === $base . 'english.php') {
-            return $cache = $english;
-        }
-
-        return $cache = array_merge($english, require $file);
+        return $cache[$language] = is_file($file) && $language !== 'english'
+            ? array_merge($english, require $file)
+            : $english;
     }
 
     /**
