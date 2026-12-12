@@ -121,10 +121,10 @@
             <div class="space-y-2">
                 <?php foreach ($ideas[$key] as $idea): ?>
                     <div class="flex items-center gap-2">
-                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold <?= $statusBadgeClasses[$idea->status] ?? 'bg-secondary text-secondary-foreground' ?>">
+                        <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold <?= $statusBadgeClasses[$idea->status] ?? 'bg-secondary text-secondary-foreground' ?>">
                             <?= esc($lang['idea_' . $idea->status]) ?>
                         </span>
-                        <a href="<?= esc($idea->url, 'attr') ?>" class="text-sm hover:underline text-foreground truncate"><?= esc($idea->title) ?></a>
+                        <a href="<?= esc($idea->url, 'attr') ?>" class="min-w-0 text-sm hover:underline text-foreground truncate"><?= esc($idea->title) ?></a>
                     </div>
                 <?php endforeach; ?>
             </div>
