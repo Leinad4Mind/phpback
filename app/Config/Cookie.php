@@ -104,4 +104,16 @@ class Cookie extends BaseConfig
      * @see https://tools.ietf.org/html/rfc2616#section-2.2
      */
     public bool $raw = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        // A site whose base URL is HTTPS never needs its cookies (session, CSRF,
+        // remember-me) over plain HTTP. An explicit cookie.secure still wins.
+        if (! $this->secure && env('cookie.secure') === null && env('cookie_secure') === null
+            && str_starts_with(strtolower((string) config(App::class)->baseURL), 'https://')) {
+            $this->secure = true;
+        }
+    }
 }
