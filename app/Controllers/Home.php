@@ -82,6 +82,9 @@ class Home extends BaseController
 
     public function category($id, $name = '', $status = '', $order = 'votes', $type = 'desc', $page = '1')
     {
+        if ($response = $this->checkBan()) {
+            return $response;
+        }
         $id = (int) $id;
         if (! model(CategoryModel::class)->exists($id)) {
             return redirect()->to('/');
@@ -107,6 +110,9 @@ class Home extends BaseController
 
     public function search()
     {
+        if ($response = $this->checkBan()) {
+            return $response;
+        }
         $data          = $this->defaultData();
         $query         = (string) $this->request->getPost('query');
         $data['query'] = $query;
@@ -317,6 +323,11 @@ class Home extends BaseController
             return null;
         }
 
+        if (($days = UserModel::activeBanDays($user)) !== null) {
+            $this->clearRememberCookie();
+            return redirect()->to('login/banned/' . $days);
+        }
+
         phpback_login($user);
         $this->issueRememberCookie($userId, $cookie);
 
@@ -334,30 +345,24 @@ class Home extends BaseController
         }
 
         $users = model(UserModel::class);
-        $user  = $users->find(current_user_id());
+        $user  = $users->findUser(current_user_id() ?? 0);
         if ($user === null) {
+            phpback_logout();
+            $this->clearRememberCookie();
             return null;
         }
 
-        $ban = (int) $user->banned;
-        if ($ban === 0) {
-            return null;
-        }
-
-        if ($ban !== -1 && $ban <= (int) date('Ymd')) {
-            $users->setBan((int) $user->id, 0);
-
+        $days = UserModel::activeBanDays($user);
+        if ($days === null) {
+            if ((int) $user->banned !== 0) {
+                $users->setBan((int) $user->id, 0);
+            }
+            phpback_sync_role($user);
             return null;
         }
 
         phpback_logout();
         $this->clearRememberCookie();
-
-        $days = -1;
-        if ($ban !== -1) {
-            $end  = \DateTime::createFromFormat('Ymd', (string) $ban);
-            $days = $end ? max(0, (int) (new \DateTime('today'))->diff($end)->days) : 0;
-        }
 
         return redirect()->to('login/banned/' . $days);
     }

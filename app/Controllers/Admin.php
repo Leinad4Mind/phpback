@@ -102,8 +102,11 @@ class Admin extends BaseController
     {
         $users = model(UserModel::class);
         $idban = (int) $idban;
-        if ($idban > 0 && $users->findBannableUser($idban) === null) {
-            return redirect()->to('admin/users')->with('banError', true);
+        if ($idban > 0) {
+            $user = $users->findUser($idban);
+            if ($user === null || ! can_ban_user($idban, (int) $user->isadmin)) {
+                return redirect()->to('admin/users')->with('banError', true);
+            }
         }
 
         $data  = $this->adminData();
@@ -124,7 +127,7 @@ class Admin extends BaseController
         $data     = $this->adminData();
         $data['active'] = 'system';
         $tab = $this->request->getGet('tab');
-        $data['systemTab'] = in_array($tab, ['categories', 'appearance'], true) ? $tab : 'general';
+        $data['systemTab'] = in_array($tab, ['admin', 'categories', 'appearance'], true) ? $tab : 'general';
         $data['appearanceAvailable'] = model(AppearanceAssetModel::class)->isAvailable();
 
         $data['settings']    = $settings->all();

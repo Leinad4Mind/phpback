@@ -93,8 +93,9 @@ final class AuthTest extends CIUnitTestCase
 
     public function testLogoutDestroysSession(): void
     {
+        $id = (int) model(UserModel::class)->createUser('Member', 'logout@example.com', 'secret123', 10);
         $result = $this->withSession([
-            'isLoggedIn' => true, 'userid' => 1, 'username' => 'x', 'isadmin' => 0,
+            'isLoggedIn' => true, 'userid' => $id, 'username' => 'Member', 'isadmin' => 0,
         ])->post('action/logout');
 
         $result->assertRedirectTo(site_url('/'));

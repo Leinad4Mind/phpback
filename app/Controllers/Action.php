@@ -86,6 +86,9 @@ class Action extends BaseController
         if ($user === null) {
             return redirect()->to('login/errorlogin');
         }
+        if (($days = UserModel::activeBanDays($user)) !== null) {
+            return redirect()->to('login/banned/' . $days);
+        }
 
         phpback_login($user);
 

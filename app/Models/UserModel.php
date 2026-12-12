@@ -6,6 +6,8 @@ use CodeIgniter\Model;
 
 class UserModel extends Model
 {
+    public const FOUNDER_ID = 1;
+
     protected $table         = 'users';
     protected $primaryKey    = 'id';
     protected $returnType    = 'object';
@@ -15,11 +17,6 @@ class UserModel extends Model
     public function findUser(int $id): ?object
     {
         return $this->find($id);
-    }
-
-    public function findBannableUser(int $id): ?object
-    {
-        return $this->where('isadmin', 0)->find($id);
     }
 
     public function findByEmail(string $email): ?object
@@ -111,23 +108,46 @@ class UserModel extends Model
         return $this->where('banned !=', 0)->orderBy('id', 'DESC')->findAll($limit);
     }
 
-    public function setBan(int $id, int $bannedValue): bool
+    public function setBan(int $id, int $bannedValue, bool $canManageAdmins = true): bool
     {
-        if ($bannedValue === 0) {
-            return $this->update($id, ['banned' => 0]);
+        if ($id < self::FOUNDER_ID || ($id === self::FOUNDER_ID && $bannedValue !== 0)) {
+            return false;
         }
-
-        if (! $this->where('isadmin', 0)->update($id, ['banned' => $bannedValue])) {
+        if (! $canManageAdmins) {
+            $this->where('isadmin', 0);
+        }
+        if (! $this->update($id, ['banned' => $bannedValue])) {
             return false;
         }
 
-        return $this->db->affectedRows() > 0
-            || (int) ($this->findBannableUser($id)?->banned ?? 0) === $bannedValue;
+        if ($this->db->affectedRows() > 0) {
+            return true;
+        }
+        $user = $this->findUser($id);
+        return $user !== null && ($canManageAdmins || (int) $user->isadmin === 0)
+            && (int) $user->banned === $bannedValue;
+    }
+
+    public static function activeBanDays(object $user): ?int
+    {
+        if ((int) $user->id === self::FOUNDER_ID) {
+            return null;
+        }
+        $ban = (int) $user->banned;
+        if ($ban === -1) {
+            return -1;
+        }
+        if ($ban <= (int) date('Ymd')) {
+            return null;
+        }
+
+        $end = \DateTimeImmutable::createFromFormat('!Ymd', (string) $ban);
+        return $end === false ? 0 : (int) (new \DateTimeImmutable('today'))->diff($end)->days;
     }
 
     public function setAdminLevel(int $id, int $level): bool
     {
-        if (! in_array($level, [0, 1, 2, 3], true)) {
+        if (! in_array($level, [0, 1, 2, 3], true) || ($id === self::FOUNDER_ID && $level !== 3)) {
             return false;
         }
 

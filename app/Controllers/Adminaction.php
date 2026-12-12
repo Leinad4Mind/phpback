@@ -14,6 +14,7 @@ use App\Models\UserModel;
 class Adminaction extends BaseController
 {
     private const CATEGORIES_TAB_URL = 'admin/system?tab=categories';
+    private const ADMIN_TAB_URL = 'admin/system?tab=admin';
 
     /**
      * Admin login (public POST). Rejects non-admins; the privileged routes
@@ -35,6 +36,9 @@ class Adminaction extends BaseController
         if ((int) $user->isadmin < 1) {
             return redirect()->to('admin/index/noadmin');
         }
+        if (($days = UserModel::activeBanDays($user)) !== null) {
+            return redirect()->to('login/banned/' . $days);
+        }
 
         phpback_login($user);
 
@@ -44,10 +48,15 @@ class Adminaction extends BaseController
     public function banuser()
     {
         $id   = (int) $this->request->getPost('id');
-        $days = (int) $this->request->getPost('days');
+        $days = filter_var($this->request->getPost('days'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 0, 'max_range' => 9999],
+        ]);
+        if ($days === false) {
+            return redirect()->to('admin/users')->with('banError', true);
+        }
 
         $bannedValue = $days === 0 ? -1 : (int) date('Ymd', strtotime("+{$days} days"));
-        if (! model(UserModel::class)->setBan($id, $bannedValue)) {
+        if (! model(UserModel::class)->setBan($id, $bannedValue, is_admin(3))) {
             return redirect()->to('admin/users')->with('banError', true);
         }
 
@@ -60,7 +69,9 @@ class Adminaction extends BaseController
     public function unban()
     {
         $id = (int) $this->request->getPost('id');
-        model(UserModel::class)->setBan($id, 0);
+        if (! model(UserModel::class)->setBan($id, 0, is_admin(3))) {
+            return redirect()->to('admin/users')->with('banError', true);
+        }
         $this->log(str_replace('%s', "#{$id}", (string) $this->lang('log_user_unbanned')));
 
         return redirect()->to('admin/users');
@@ -153,13 +164,19 @@ class Adminaction extends BaseController
     public function editadmin()
     {
         $id    = (int) $this->request->getPost('id');
-        $level = (int) $this->request->getPost('level');
+        $level = filter_var($this->request->getPost('level'), FILTER_VALIDATE_INT);
 
-        if (current_user_id() !== $id && model(UserModel::class)->setAdminLevel($id, $level)) {
-            $this->log((string) $this->lang('log_user_admin'), 'user', $id);
+        $users = model(UserModel::class);
+        if ($level === false || $users->findUser($id) === null || ! $users->setAdminLevel($id, $level)) {
+            return redirect()->to(self::ADMIN_TAB_URL)->with('adminLevelError', true);
         }
 
-        return redirect()->to('admin/system');
+        $this->log((string) $this->lang('log_user_admin'), 'user', $id);
+        if (current_user_id() === $id && $level < 3) {
+            return redirect()->to($level === 0 ? 'profile/' . $id : 'admin/dashboard');
+        }
+
+        return redirect()->to(self::ADMIN_TAB_URL);
     }
 
     public function addcategory()

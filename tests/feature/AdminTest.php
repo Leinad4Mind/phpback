@@ -73,7 +73,9 @@ final class AdminTest extends CIUnitTestCase
 
         foreach ($pathsByLevel as $level => $paths) {
             $session = $this->adminSession();
-            $session['isadmin'] = $level;
+            if ($level !== 3) {
+                $session['userid'] = (int) model(UserModel::class)->createUser('Moderator', "moderator{$level}@example.com", 'secret123', 10, $level);
+            }
             $response = $this->withSession($session)->get('admin/dashboard');
             $response->assertOK();
 
@@ -174,44 +176,56 @@ final class AdminTest extends CIUnitTestCase
         $this->assertSame(0, (int) model(UserModel::class)->find($victim)->banned);
     }
 
-    public function testAccountsWithAdministrationPrivilegesCannotBeBanned(): void
+    public function testFounderIsProtectedAndOtherAdministratorsCanBeSuspended(): void
     {
         $users = model(UserModel::class);
-        $session = $this->adminSession();
-        $moderator = (int) $users->createUser('Moderator', 'moderator@example.com', 'secret123', 10, 1);
+        $founder = $this->adminId;
         $manager = (int) $users->createUser('Manager', 'manager@example.com', 'secret123', 10, 2);
-        $member = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
-        $protected = [$moderator, $manager, $this->adminId];
+        $admin = (int) $users->createUser('Other Admin', 'other-admin@example.com', 'secret123', 10, 3);
+        $session = ['userid' => $admin] + $this->adminSession();
         $logsBefore = model(LogModel::class)->countAllResults();
 
-        foreach ($protected as $id) {
-            $this->withSession($session)->get('profile/' . $id)->assertDontSee('Ban user');
-            $this->withSession($session)->get('admin/users/' . $id)->assertRedirectTo(site_url('admin/users'));
-            $this->withSession($session)->post('adminaction/banuser', ['id' => $id, 'days' => 0])
-                ->assertRedirectTo(site_url('admin/users'));
-            $this->assertSame(0, (int) $users->find($id)->banned);
-        }
-
+        $this->assertSame(UserModel::FOUNDER_ID, $founder);
+        $this->withSession($session)->get('profile/' . $founder)->assertDontSee('Ban user');
+        $this->withSession($session)->get('admin/users/' . $founder)->assertRedirectTo(site_url('admin/users'));
+        $this->withSession($session)->post('adminaction/banuser', ['id' => $founder, 'days' => 0]);
+        $this->withSession($session)->post('adminaction/editadmin', ['id' => $founder, 'level' => 0]);
+        $this->assertSame(0, (int) $users->find($founder)->banned);
+        $this->assertSame(3, (int) $users->find($founder)->isadmin);
         $this->assertSame($logsBefore, model(LogModel::class)->countAllResults());
 
+        $managerSession = ['userid' => $manager] + $this->adminSession();
+        $this->withSession($managerSession)->post('adminaction/banuser', ['id' => $admin, 'days' => 0]);
+        $this->assertSame(0, (int) $users->find($admin)->banned);
+        $this->withSession($this->adminSession())->get('profile/' . $admin)->assertSeeLink('Ban user');
+
         $category = model(CategoryModel::class)->addCategory('General', 'Description');
-        $idea = model(IdeaModel::class)->addIdea('An idea with flagged comments', 'A description long enough for an idea.', $member, $category);
-        foreach ([$moderator, $member] as $author) {
+        $idea = model(IdeaModel::class)->addIdea('An idea with flagged comments', 'A description long enough for an idea.', $admin, $category);
+        foreach ([$founder, $admin] as $author) {
             $comment = model(CommentModel::class)->add($idea, 'Flagged comment', $author);
             model(FlagModel::class)->flag($comment, $this->adminId);
         }
 
         $document = new DOMDocument();
         foreach (['admin/users', 'admin/ideas'] as $path) {
-            $page = $this->withSession($session)->get($path);
+            $page = $this->withSession($this->adminSession())->get($path);
             $page->assertOK();
             $document->loadHTML($page->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
             $xpath = new DOMXPath($document);
-            $this->assertSame(1, $xpath->query('//a[@href="' . base_url('admin/users/' . $member) . '"]')->length);
-            foreach ($protected as $id) {
-                $this->assertSame(0, $xpath->query('//a[@href="' . base_url('admin/users/' . $id) . '"]')->length);
-            }
+            $this->assertSame(1, $xpath->query('//a[@href="' . base_url('admin/users/' . $admin) . '"]')->length);
+            $this->assertSame(0, $xpath->query('//a[@href="' . base_url('admin/users/' . $founder) . '"]')->length);
         }
+
+        $this->withSession($this->adminSession())->post('adminaction/banuser', ['id' => $admin, 'days' => 0]);
+        $this->assertSame(-1, (int) $users->find($admin)->banned);
+        $this->withSession($session)->get('admin/dashboard')->assertRedirectTo(site_url('login/banned/-1'));
+        $this->post('adminaction/login', ['email' => 'other-admin@example.com', 'password' => 'secret123'])
+            ->assertRedirectTo(site_url('login/banned/-1'));
+
+        $this->withSession($this->adminSession())->post('adminaction/unban', ['id' => $admin]);
+        $this->withSession($this->adminSession())->post('adminaction/editadmin', ['id' => $admin, 'level' => 0]);
+        $this->assertSame(0, (int) $users->find($admin)->isadmin);
+        $this->withSession($session)->get('admin/dashboard')->assertRedirectTo(site_url('admin'));
     }
 
     public function testBanShortcutAppearsOnOtherUsersProfilesWithUserManagementPermissions(): void
@@ -219,15 +233,17 @@ final class AdminTest extends CIUnitTestCase
         $author = (int) model(UserModel::class)->createUser('Author', 'author@example.com', 'secret123', 10);
         $category = model(CategoryModel::class)->addCategory('General', 'Description');
         $idea = model(IdeaModel::class)->addIdea('An idea by the author', 'A description long enough for an idea.', $author, $category);
-        $session = $this->adminSession();
-        $session['isadmin'] = 2;
+        $users = model(UserModel::class);
+        $manager = (int) $users->createUser('Manager', 'manager@example.com', 'secret123', 10, 2);
+        $moderator = (int) $users->createUser('Moderator', 'moderator@example.com', 'secret123', 10, 1);
+        $session = ['userid' => $manager] + $this->adminSession();
         $profile = 'profile/' . $author;
 
         $this->withSession($session)->get('idea/' . $idea)->assertDontSee('Ban user');
         $this->withSession($session)->get($profile)->assertSeeLink('Ban user');
         $this->withSession($session)->get('profile/' . $this->adminId)->assertDontSee('Ban user');
 
-        $session['isadmin'] = 1;
+        $session['userid'] = $moderator;
         $this->withSession($session)->get($profile)->assertDontSee('Ban user');
     }
 

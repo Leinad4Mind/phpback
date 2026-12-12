@@ -3,7 +3,9 @@
 return [
     'error_banned' => 'Foi banido por %s dia(s)',
     'error_banned_inf' => 'Foi banido indefinidamente',
-    'error_user_cannot_be_banned' => 'Só é possível banir utilizadores sem privilégios de administração.',
+    'error_user_cannot_be_banned' => 'Não foi possível alterar a suspensão. A conta #1 está protegida e só administradores com acesso total podem suspender outros administradores.',
+    'error_admin_level_change' => 'Não foi possível alterar o nível de administração. A conta fundadora (#1) mantém acesso total.',
+    'text_ban_effect' => 'O banimento suspende o acesso à conta e pode ser levantado na lista de banimentos.',
     'error_category' => 'Por favor, seleccione a categoria',
     'error_description' => 'Descrição muito curta',
     'error_idea_description_too_long' => 'A descrição é demasiado longa.',

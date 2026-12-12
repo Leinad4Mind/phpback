@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\UserModel;
+
 /**
  * PHPBack view/session helpers.
  *
@@ -57,10 +59,27 @@ if (! function_exists('phpback_login')) {
             'userid'     => (int) $user->id,
             'username'   => $user->name,
             'email'      => $user->email,
-            'isadmin'    => (int) $user->isadmin,
-            'role_id'    => (int) ($user->role_id ?? 0),
-            'role'       => ((int) $user->isadmin > 0 ? 'Admin' : 'User'),
         ]);
+        phpback_sync_role($user);
+    }
+}
+
+if (! function_exists('phpback_sync_role')) {
+    function phpback_sync_role(object $user): void
+    {
+        $level = (int) $user->isadmin;
+        session()->set([
+            'isadmin' => $level,
+            'role_id' => (int) ($user->role_id ?? 0),
+            'role'    => $level > 0 ? 'Admin' : 'User',
+        ]);
+    }
+}
+
+if (! function_exists('can_ban_user')) {
+    function can_ban_user(int $id, int $level): bool
+    {
+        return $id > UserModel::FOUNDER_ID && is_admin($level > 0 ? 3 : 2);
     }
 }
 

@@ -32,6 +32,7 @@ final class IdeaFlowTest extends CIUnitTestCase
         parent::setUp();
         cache()->clean();
         model(SettingModel::class)->insert(['name' => 'title', 'value' => 'PHPBack']);
+        model(UserModel::class)->createUser('Founder', 'founder@example.com', 'secret123', 10, 3);
         $this->userId = (int) model(UserModel::class)->createUser('U', 'u@example.com', 'secret123', 10, 0);
         $this->catId  = model(CategoryModel::class)->addCategory('General', 'd');
     }

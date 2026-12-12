@@ -3,7 +3,9 @@
 return [
     'error_banned' => 'You have been banned for %s days',
     'error_banned_inf' => 'You have been banned indefinitely',
-    'error_user_cannot_be_banned' => 'Only users without administration privileges can be banned.',
+    'error_user_cannot_be_banned' => 'The suspension could not be changed. Account #1 is protected and only full administrators can suspend other administrators.',
+    'error_admin_level_change' => 'The administration level could not be changed. The founder account (#1) keeps full access.',
+    'text_ban_effect' => 'A ban suspends access to the account and can be lifted from the banned list.',
     'error_category' => 'Please, select a category',
     'error_description' => 'Description is too short',
     'error_idea_description_too_long' => 'The description is too long.',

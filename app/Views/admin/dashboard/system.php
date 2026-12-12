@@ -95,7 +95,12 @@
 </div>
 
 <!-- Admin Management Tab -->
-<div id="admin-panel" class="system-panel hidden">
+<div id="admin-panel" class="system-panel <?= $systemTab === 'admin' ? 'block' : 'hidden' ?>">
+    <?php if (session('adminLevelError')): ?>
+        <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+            <?= esc($lang['error_admin_level_change']) ?>
+        </p>
+    <?php endif; ?>
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         <div class="lg:col-span-2">
@@ -138,7 +143,7 @@
                     <?= csrf_field() ?>
                     <div class="space-y-2">
                         <label class="text-sm font-medium leading-none"><?= esc($lang['label_user_id'] ?? 'User ID') ?></label>
-                        <input type="number" name="id" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
+                        <input type="number" name="id" min="2" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
                     </div>
                     <div class="space-y-2">
                         <label class="text-sm font-medium leading-none"><?= esc($lang['label_admin_level'] ?? 'Admin Level') ?></label>

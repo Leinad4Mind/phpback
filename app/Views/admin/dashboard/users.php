@@ -49,7 +49,7 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <?php if ((int) $user->isadmin === 0): ?>
+                            <?php if (can_ban_user((int) $user->id, (int) $user->isadmin)): ?>
                                 <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
                                     <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
                                 </a>
@@ -104,12 +104,14 @@
                             </div>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <form method="post" action="<?= base_url('adminaction/unban') ?>">
-                                <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $user->id ?>">
-                                <button type="submit" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3">
-                                    <?= esc($lang['label_disable_ban'] ?? 'Disable ban') ?>
-                                </button>
-                            </form>
+                            <?php if (is_admin(3) || (int) $user->isadmin === 0): ?>
+                                <form method="post" action="<?= base_url('adminaction/unban') ?>">
+                                    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $user->id ?>">
+                                    <button type="submit" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3">
+                                        <?= esc($lang['label_disable_ban'] ?? 'Disable ban') ?>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -127,17 +129,18 @@
     <div class="bg-card text-card-foreground border shadow-sm rounded-lg p-6 max-w-md">
         <form role="form" method="post" action="<?= base_url('adminaction/banuser') ?>" class="space-y-4">
             <?= csrf_field() ?>
+            <p class="text-sm text-muted-foreground"><?= esc($lang['text_ban_effect']) ?></p>
             
             <div class="space-y-2">
                 <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_user_id'] ?? 'User ID') ?></label>
-                <input type="number" name="id" value="<?= esc($idban ?? '', 'attr') ?>" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" maxlength="9" placeholder="<?= esc($lang['placeholder_enter_user_id'] ?? 'Enter User ID', 'attr') ?>" required>
+                <input type="number" name="id" min="2" value="<?= esc($idban ?? '', 'attr') ?>" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" placeholder="<?= esc($lang['placeholder_enter_user_id'] ?? 'Enter User ID', 'attr') ?>" required>
             </div>
             
             <div class="space-y-2">
                 <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                     <?= esc($lang['label_ban_length'] ?? 'Ban length in days') ?> <span class="text-muted-foreground font-normal"><?= esc($lang['text_0_for_indefinite'] ?? '(0 for indefinite ban)') ?></span>
                 </label>
-                <input type="number" name="days" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" maxlength="4" value="0" required>
+                <input type="number" name="days" min="0" max="9999" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" value="0" required>
             </div>
             
             <button name="banuser" type="submit" class="inline-flex w-full items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-10 px-4 py-2 mt-2">

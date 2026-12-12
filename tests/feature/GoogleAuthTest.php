@@ -223,6 +223,7 @@ final class GoogleAuthTest extends CIUnitTestCase
     {
         $this->enableGoogle();
         $users = model(UserModel::class);
+        $users->createUser('Founder', 'founder@example.com', 'secret123', 10, 3);
         $id    = $users->createUser('Banned', 'banned@example.com', 'secret123', 10, 0);
         $users->linkGoogle($id, 'g-sub-5');
         $users->setBan($id, -1);

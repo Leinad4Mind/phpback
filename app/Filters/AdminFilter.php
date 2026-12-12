@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Models\UserModel;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -22,9 +23,23 @@ class AdminFilter implements FilterInterface
             $required = (int) $arguments[0];
         }
 
-        $session = session();
+        $userId = current_user_id();
+        if (! is_logged_in() || $userId === null) {
+            return redirect()->to('admin')->with('error', 'noadmin');
+        }
 
-        if (! $session->get('isLoggedIn') || (int) $session->get('isadmin') < $required) {
+        $user = model(UserModel::class)->findUser($userId);
+        if ($user === null) {
+            phpback_logout();
+            return redirect()->to('admin')->with('error', 'noadmin');
+        }
+        if (($days = UserModel::activeBanDays($user)) !== null) {
+            phpback_logout();
+            return redirect()->to('login/banned/' . $days);
+        }
+
+        phpback_sync_role($user);
+        if (! is_admin($required)) {
             return redirect()->to('admin')->with('error', 'noadmin');
         }
     }

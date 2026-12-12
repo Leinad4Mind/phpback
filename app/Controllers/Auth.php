@@ -217,20 +217,12 @@ class Auth extends BaseController
     private function rejectIfBanned(object $user): ?ResponseInterface
     {
         $ban = (int) $user->banned;
-        if ($ban === 0) {
+        $days = UserModel::activeBanDays($user);
+        if ($days === null) {
+            if ($ban !== 0) {
+                model(UserModel::class)->setBan((int) $user->id, 0);
+            }
             return null;
-        }
-
-        if ($ban !== -1 && $ban <= (int) date('Ymd')) {
-            model(UserModel::class)->setBan((int) $user->id, 0);
-
-            return null;
-        }
-
-        $days = -1;
-        if ($ban !== -1) {
-            $end  = \DateTime::createFromFormat('Ymd', (string) $ban);
-            $days = $end ? max(0, (int) (new \DateTime('today'))->diff($end)->days) : 0;
         }
 
         return redirect()->to('login/banned/' . $days);
