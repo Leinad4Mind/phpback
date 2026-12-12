@@ -19,11 +19,11 @@ Each release publishes the chart to the GitHub Container Registry as an OCI arti
 | Chart | `oci://ghcr.io/leinad4mind/charts/phpback` |
 | Image | `ghcr.io/leinad4mind/phpback:v<version>` |
 
-The chart version matches the PHPBack release without the `v`; chart `2.2.0` deploys image `v2.2.0` unless you set `image.php.tag`. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
+The chart version matches the PHPBack release without the `v`; chart `2.3.0` deploys image `v2.3.0` unless you set `image.php.tag`. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
 
 ```sh
-helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.2.0
-helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.2.0
+helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.0
+helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.0
 ```
 
 If the packages are private, log in first with a GitHub token that has `read:packages`:
@@ -54,11 +54,11 @@ Save these overrides as `values.yaml`. The base URL is derived from the Ingress 
 
 ```sh
 helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
-  --version 2.2.0 --namespace uservoice --create-namespace \
+  --version 2.3.0 --namespace uservoice --create-namespace \
   --values values.yaml --wait --timeout 5m
 ```
 
-The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.2.0.tgz`, instead of the `oci://` reference.
+The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.3.0.tgz`, instead of the `oci://` reference.
 
 ## Use as a dependency
 
@@ -67,7 +67,7 @@ To deploy PHPBack as a subchart of your own chart, declare it in your `Chart.yam
 ```yaml
 dependencies:
   - name: phpback
-    version: 2.2.0
+    version: 2.3.0
     repository: oci://ghcr.io/leinad4mind/charts
 ```
 
@@ -88,7 +88,7 @@ phpback:
     host: feedback.example.org
 ```
 
-To follow patch releases automatically, use a range such as `version: ~2.2.0` and run `helm dependency update` again to pick up a new one. Argo CD and Flux read the same OCI reference: point the source at `ghcr.io/leinad4mind/charts` with OCI enabled and use chart `phpback`.
+To follow patch releases automatically, use a range such as `version: ~2.3.0` and run `helm dependency update` again to pick up a new one. Argo CD and Flux read the same OCI reference: point the source at `ghcr.io/leinad4mind/charts` with OCI enabled and use chart `phpback`.
 
 For a local check with Ingress disabled, set `app.baseURL` to `http://localhost:8080/` and use `kubectl -n uservoice port-forward service/uservoice 8080:80`.
 
