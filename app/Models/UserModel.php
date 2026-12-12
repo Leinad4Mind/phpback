@@ -17,6 +17,11 @@ class UserModel extends Model
         return $this->find($id);
     }
 
+    public function findBannableUser(int $id): ?object
+    {
+        return $this->where('isadmin', 0)->find($id);
+    }
+
     public function findByEmail(string $email): ?object
     {
         return $this->where('email', $email)->first();
@@ -108,7 +113,16 @@ class UserModel extends Model
 
     public function setBan(int $id, int $bannedValue): bool
     {
-        return $this->update($id, ['banned' => $bannedValue]);
+        if ($bannedValue === 0) {
+            return $this->update($id, ['banned' => 0]);
+        }
+
+        if (! $this->where('isadmin', 0)->update($id, ['banned' => $bannedValue])) {
+            return false;
+        }
+
+        return $this->db->affectedRows() > 0
+            || (int) ($this->findBannableUser($id)?->banned ?? 0) === $bannedValue;
     }
 
     public function setAdminLevel(int $id, int $level): bool

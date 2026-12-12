@@ -46,7 +46,7 @@
         <?php endif; ?>
     </div>
     
-    <?php if (! $isOwner && is_admin(2)): ?>
+    <?php if (! $isOwner && (int) $user->isadmin === 0 && is_admin(2)): ?>
         <a href="<?= base_url('admin/users/' . $user->id) ?>" target="_blank" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-9 px-4">
             <?= esc($lang['label_ban_user']) ?>
         </a>

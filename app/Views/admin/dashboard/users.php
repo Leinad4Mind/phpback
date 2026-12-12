@@ -6,6 +6,12 @@
     <p class="text-muted-foreground mt-1 text-sm"><?= esc($lang['text_users_desc'] ?? 'Manage user accounts and moderate access to the platform.') ?></p>
 </div>
 
+<?php if (session('banError')): ?>
+    <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+        <?= esc($lang['error_user_cannot_be_banned']) ?>
+    </p>
+<?php endif; ?>
+
 <div data-vue-component="TabNav" data-props="<?= esc(json_encode([
     'tabs' => [
         ['id' => 'new-users', 'label' => $lang['label_active_users'] ?? 'Active Users'],
@@ -43,9 +49,11 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
-                                <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
-                            </a>
+                            <?php if ((int) $user->isadmin === 0): ?>
+                                <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
+                                    <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
+                                </a>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>

@@ -42,16 +42,17 @@ class FlagModel extends Model
 
     /**
      * Flagged comments enriched with their content/author and flag count.
-     * Each row exposes: id, content, userid, ideaid, votes.
+     * Each row exposes: id, content, userid, ideaid, votes, author_isadmin.
      *
      * @return list<object>
      */
     public function flaggedComments(): array
     {
         return $this->db->table('flags')
-            ->select('flags.toflagid AS id, comments.content, comments.userid, comments.ideaid, COUNT(*) AS votes')
+            ->select('flags.toflagid AS id, comments.content, comments.userid, comments.ideaid, users.isadmin AS author_isadmin, COUNT(*) AS votes')
             ->join('comments', 'comments.id = flags.toflagid')
-            ->groupBy('flags.toflagid, comments.content, comments.userid, comments.ideaid')
+            ->join('users', 'users.id = comments.userid', 'left')
+            ->groupBy('flags.toflagid, comments.content, comments.userid, comments.ideaid, users.isadmin')
             ->orderBy('votes', 'DESC')
             ->get()->getResult();
     }

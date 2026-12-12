@@ -47,7 +47,9 @@ class Adminaction extends BaseController
         $days = (int) $this->request->getPost('days');
 
         $bannedValue = $days === 0 ? -1 : (int) date('Ymd', strtotime("+{$days} days"));
-        model(UserModel::class)->setBan($id, $bannedValue);
+        if (! model(UserModel::class)->setBan($id, $bannedValue)) {
+            return redirect()->to('admin/users')->with('banError', true);
+        }
 
         $this->log(str_replace(['%s1', '%s2'], ["#{$id}", (string) $bannedValue], (string) $this->lang('log_user_banned')));
         $this->log(str_replace('%s', "#{$id}", (string) $this->lang('log_user_was_banned')), 'user', $id);

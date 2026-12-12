@@ -99,13 +99,18 @@ class Admin extends BaseController
     public function users($idban = 0)
     {
         $users = model(UserModel::class);
+        $idban = (int) $idban;
+        if ($idban > 0 && $users->findBannableUser($idban) === null) {
+            return redirect()->to('admin/users')->with('banError', true);
+        }
+
         $data  = $this->adminData();
         $data['active'] = 'users';
 
         $data['users']  = $users->listActive('id', 200);
         $data['banned'] = $users->listBanned(100);
-        if ((int) $idban > 0) {
-            $data['idban'] = (int) $idban;
+        if ($idban > 0) {
+            $data['idban'] = $idban;
         }
 
         return view('admin/dashboard/users', $data);

@@ -189,7 +189,7 @@
                             <div><span class="font-semibold text-foreground">ID:</span> #<?= (int) $comment->id ?></div>
                             <div>
                                 <span class="font-semibold text-foreground">User:</span> 
-                                <a href="<?= base_url('admin/users/' . $comment->userid) ?>" class="text-blue-600 dark:text-blue-400 hover:underline">#<?= (int) $comment->userid ?></a>
+                                <a href="<?= base_url('profile/' . $comment->userid) ?>" class="text-blue-600 dark:text-blue-400 hover:underline">#<?= (int) $comment->userid ?></a>
                             </div>
                             <div>
                                 <span class="font-semibold text-foreground">Idea:</span> 
@@ -215,7 +215,7 @@
                                     'csrfHash' => csrf_hash(),
                                     'payload' => ['id' => (int) $comment->id]
                                 ]), 'attr') ?>"></div>
-                                <?php if (is_admin(2)): ?>
+                                <?php if (is_admin(2) && $comment->author_isadmin !== null && (int) $comment->author_isadmin === 0): ?>
                                     <a href="<?= base_url('admin/users/' . $comment->userid) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
                                         <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
                                     </a>

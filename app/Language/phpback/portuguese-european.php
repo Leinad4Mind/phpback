@@ -3,6 +3,7 @@
 return [
     'error_banned' => 'Foi banido por %s dia(s)',
     'error_banned_inf' => 'Foi banido indefinidamente',
+    'error_user_cannot_be_banned' => 'Só é possível banir utilizadores sem privilégios de administração.',
     'error_category' => 'Por favor, seleccione a categoria',
     'error_description' => 'Descrição muito curta',
     'error_idea_description_too_long' => 'A descrição é demasiado longa.',

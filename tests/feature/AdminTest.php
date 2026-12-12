@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\CategoryModel;
 use App\Models\CommentModel;
+use App\Models\FlagModel;
 use App\Models\IdeaModel;
+use App\Models\LogModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -170,6 +172,46 @@ final class AdminTest extends CIUnitTestCase
 
         $this->withSession($this->adminSession())->post('adminaction/unban', ['id' => $victim]);
         $this->assertSame(0, (int) model(UserModel::class)->find($victim)->banned);
+    }
+
+    public function testAccountsWithAdministrationPrivilegesCannotBeBanned(): void
+    {
+        $users = model(UserModel::class);
+        $session = $this->adminSession();
+        $moderator = (int) $users->createUser('Moderator', 'moderator@example.com', 'secret123', 10, 1);
+        $manager = (int) $users->createUser('Manager', 'manager@example.com', 'secret123', 10, 2);
+        $member = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
+        $protected = [$moderator, $manager, $this->adminId];
+        $logsBefore = model(LogModel::class)->countAllResults();
+
+        foreach ($protected as $id) {
+            $this->withSession($session)->get('profile/' . $id)->assertDontSee('Ban user');
+            $this->withSession($session)->get('admin/users/' . $id)->assertRedirectTo(site_url('admin/users'));
+            $this->withSession($session)->post('adminaction/banuser', ['id' => $id, 'days' => 0])
+                ->assertRedirectTo(site_url('admin/users'));
+            $this->assertSame(0, (int) $users->find($id)->banned);
+        }
+
+        $this->assertSame($logsBefore, model(LogModel::class)->countAllResults());
+
+        $category = model(CategoryModel::class)->addCategory('General', 'Description');
+        $idea = model(IdeaModel::class)->addIdea('An idea with flagged comments', 'A description long enough for an idea.', $member, $category);
+        foreach ([$moderator, $member] as $author) {
+            $comment = model(CommentModel::class)->add($idea, 'Flagged comment', $author);
+            model(FlagModel::class)->flag($comment, $this->adminId);
+        }
+
+        $document = new DOMDocument();
+        foreach (['admin/users', 'admin/ideas'] as $path) {
+            $page = $this->withSession($session)->get($path);
+            $page->assertOK();
+            $document->loadHTML($page->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $this->assertSame(1, $xpath->query('//a[@href="' . base_url('admin/users/' . $member) . '"]')->length);
+            foreach ($protected as $id) {
+                $this->assertSame(0, $xpath->query('//a[@href="' . base_url('admin/users/' . $id) . '"]')->length);
+            }
+        }
     }
 
     public function testBanShortcutAppearsOnOtherUsersProfilesWithUserManagementPermissions(): void

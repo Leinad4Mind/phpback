@@ -3,6 +3,7 @@
 return [
     'error_banned' => 'You have been banned for %s days',
     'error_banned_inf' => 'You have been banned indefinitely',
+    'error_user_cannot_be_banned' => 'Only users without administration privileges can be banned.',
     'error_category' => 'Please, select a category',
     'error_description' => 'Description is too short',
     'error_idea_description_too_long' => 'The description is too long.',
