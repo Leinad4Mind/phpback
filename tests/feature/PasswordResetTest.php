@@ -110,6 +110,20 @@ final class PasswordResetTest extends CIUnitTestCase
         $this->assertNotNull(model(UserModel::class)->attemptLogin('member@example.com', 'secret123'));
     }
 
+    public function testOnlyTheLatestEmailTokenCanBeConsumed(): void
+    {
+        $id = (int) model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+        foreach ([model(PasswordResetModel::class), model(EmailVerificationModel::class)] as $tokens) {
+            $first = $tokens->issue($id);
+            $latest = $tokens->issue($id);
+
+            $this->assertSame(1, $tokens->where('user_id', $id)->countAllResults());
+            $this->assertNull($tokens->consume($first));
+            $this->assertSame($id, $tokens->consume($latest));
+            $this->assertNull($tokens->consume($latest));
+        }
+    }
+
     public function testAnAccountWithoutPasswordCanChooseOne(): void
     {
         $users = model(UserModel::class);

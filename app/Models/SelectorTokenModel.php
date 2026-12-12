@@ -9,7 +9,8 @@ use CodeIgniter\Model;
  *
  * The link carries `selector-validator`; only a SHA-256 hash of the
  * validator is stored and it is compared with hash_equals(). Issuing a new
- * token replaces the account's earlier ones, and using one removes them all.
+ * token replaces the previous one, and only the request that deletes it
+ * can use it.
  * Subclasses name the table and how long a token lives.
  */
 abstract class SelectorTokenModel extends Model
@@ -33,13 +34,15 @@ abstract class SelectorTokenModel extends Model
         $selector  = bin2hex(random_bytes(16));
         $validator = bin2hex(random_bytes(32));
 
-        $this->clearForUser($userId);
-        $this->insert([
+        $stored = $this->builder()->onConstraint('user_id')->upsert([
             'user_id'          => $userId,
             'selector'         => $selector,
             'hashed_validator' => hash('sha256', $validator),
             'expires'          => date('Y-m-d H:i:s', time() + $this->lifetime),
         ]);
+        if ($stored === false) {
+            throw new \RuntimeException('Could not store the email token.');
+        }
 
         return $selector . '-' . $validator;
     }
@@ -60,10 +63,11 @@ abstract class SelectorTokenModel extends Model
             return null;
         }
 
-        $userId = (int) $row->user_id;
-        $this->clearForUser($userId);
+        $deleted = $this->builder()->where('selector', $row->selector)
+            ->where('hashed_validator', $row->hashed_validator)
+            ->where('expires >=', date('Y-m-d H:i:s'))->delete();
 
-        return strtotime($row->expires) >= time() ? $userId : null;
+        return $deleted && $this->db->affectedRows() === 1 ? (int) $row->user_id : null;
     }
 
     public function clearForUser(int $userId): void
