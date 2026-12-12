@@ -14,6 +14,7 @@
         ['id' => 'general', 'label' => $lang['label_general_settings'] ?? 'General Settings'],
         ['id' => 'admin', 'label' => $lang['label_admin_management'] ?? 'Admin Management'],
         ['id' => 'categories', 'label' => $lang['label_categories'] ?? 'Categories'],
+        ['id' => 'appearance', 'label' => $lang['label_appearance']],
     ],
     'initialTab' => $systemTab,
 ]), 'attr') ?>"></div>
@@ -239,5 +240,7 @@
 
     </div>
 </div>
+
+<?= $this->include('admin/dashboard/appearance') ?>
 
 <?= $this->endSection() ?>

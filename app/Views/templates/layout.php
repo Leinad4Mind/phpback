@@ -19,6 +19,9 @@
         })();
     </script>
     <?= vite_tags() ?>
+    <?php if (! empty($customCssUrl)): ?>
+        <link rel="stylesheet" href="<?= esc($customCssUrl, 'attr') ?>">
+    <?php endif; ?>
 </head>
 
 <body class="bg-background text-foreground min-h-screen flex flex-col font-sans antialiased">
@@ -27,7 +30,12 @@
     <header class="border-b bg-card text-card-foreground">
         <div class="container mx-auto px-4 h-16 flex items-center justify-between">
             <h1 class="text-xl font-bold tracking-tight">
-                <a href="<?= base_url() ?>"><?= esc($title) ?></a>
+                <a href="<?= base_url() ?>" class="flex items-center gap-2">
+                    <?php if (! empty($customLogoUrl)): ?>
+                        <img src="<?= esc($customLogoUrl, 'attr') ?>" alt="" class="h-8 max-w-24 object-contain sm:max-w-36">
+                    <?php endif; ?>
+                    <?= esc($title) ?>
+                </a>
             </h1>
 
             <div class="flex items-center gap-4">

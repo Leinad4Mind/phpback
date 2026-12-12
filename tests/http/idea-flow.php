@@ -8,6 +8,9 @@ final class LabClient
     private CurlHandle $client;
     private string $token = '';
     public string $redirectPath = '';
+    public string $redirectQuery = '';
+    public string $contentType = '';
+    public array $headers = [];
 
     public function __construct(private int $port)
     {
@@ -16,13 +19,23 @@ final class LabClient
             CURLOPT_COOKIEFILE     => '',
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_HEADERFUNCTION => function (CurlHandle $client, string $line): int {
+                if (str_starts_with($line, 'HTTP/')) {
+                    $this->headers = [];
+                } elseif (str_contains($line, ':')) {
+                    [$name, $value] = explode(':', $line, 2);
+                    $this->headers[strtolower($name)] = trim($value);
+                }
+
+                return strlen($line);
+            },
         ]);
     }
 
-    public function get(string $path): string
+    public function get(string $path, int $expectedStatus = 200): string
     {
         curl_setopt($this->client, CURLOPT_HTTPGET, true);
-        $html = $this->request($path, 200);
+        $html = $this->request($path, $expectedStatus);
         preg_match('/name="csrf_test_name"\s+value="([^"]+)"/', $html, $matches);
         $this->token = $matches[1] ?? '';
 
@@ -51,6 +64,8 @@ final class LabClient
         check($status === $expectedStatus, "{$path}: expected HTTP {$expectedStatus}, received {$status}");
         $location = curl_getinfo($this->client, CURLINFO_REDIRECT_URL);
         $this->redirectPath = (string) parse_url((string) $location, PHP_URL_PATH);
+        $this->redirectQuery = (string) parse_url((string) $location, PHP_URL_QUERY);
+        $this->contentType = (string) curl_getinfo($this->client, CURLINFO_CONTENT_TYPE);
 
         return $body;
     }
@@ -90,6 +105,42 @@ try {
 
     $admin->get('/admin');
     $admin->post('/adminaction/login', ['email' => 'admin@example.invalid', 'password' => $password]);
+    $appearancePath = '/admin/system?tab=appearance';
+    $logoPath = '/appearance/logo';
+    $themePath = '/appearance/theme';
+    $logo = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>';
+    $css = ':root { --primary: 173 80% 29%; } .dark { --primary: 172 66% 57%; }';
+
+    check(str_contains(html_entity_decode($admin->get('/admin/dashboard')), '/img/phpback.svg'), 'The panel is missing its default logo.');
+    check(str_contains($admin->get($appearancePath), 'id="appearance-panel" class="block"'), 'The Appearance tab is not selected.');
+    $admin->post('/adminaction/appearance/logo', ['asset' => new CURLStringFile($logo, 'logo.svg', 'image/svg+xml')]);
+    check($admin->redirectPath === '/admin/system' && $admin->redirectQuery === 'tab=appearance', 'The logo upload did not return to Appearance.');
+    $admin->get($appearancePath);
+    $admin->post('/adminaction/appearance/theme', ['asset' => new CURLStringFile($css, 'theme.css', 'text/css')]);
+    check(str_contains($admin->get($appearancePath), 'Download active CSS'), 'The active theme is missing from Appearance.');
+    check($user->get($logoPath) === $logo && $user->contentType === 'image/svg+xml', 'The logo is not served as the uploaded image.');
+    check(str_contains($user->headers['content-security-policy'] ?? '', 'sandbox'), 'Direct access to an uploaded SVG is not sandboxed.');
+    check($user->get($themePath) === $css && str_starts_with($user->contentType, 'text/css'), 'The theme is not served as CSS.');
+
+    $home = $user->get('/');
+    $dashboard = $admin->get('/admin/dashboard');
+    foreach ([$home, $dashboard] as $page) {
+        $page = html_entity_decode($page);
+        check(str_contains($page, $logoPath) && str_contains($page, $themePath), 'The custom appearance is missing.');
+    }
+    $adminLogin = html_entity_decode($user->get('/admin'));
+    check(str_contains($adminLogin, $logoPath) && ! str_contains($adminLogin, $themePath), 'Admin sign-in should keep its default styles.');
+    $appearance = html_entity_decode($admin->get($appearancePath));
+    check(! preg_match('~<link rel="stylesheet" href="[^"]*/appearance/theme"~', $appearance), 'System settings should keep their default styles.');
+
+    $admin->post('/adminaction/appearance/logo', ['asset' => new CURLStringFile('This is not a PNG', 'logo.png', 'image/png')]);
+    check(str_contains($admin->get($appearancePath), 'Choose a valid SVG'), 'An invalid logo was not rejected.');
+    check($user->get($logoPath) === $logo, 'A rejected upload replaced the active logo.');
+
+    $css = ':root { --primary: 265 60% 45%; }';
+    $admin->post('/adminaction/appearance/theme', ['asset' => new CURLStringFile($css, 'replacement.css', 'text/css')]);
+    check($user->get($themePath) === $css, 'The replacement stylesheet was not applied.');
+
     $admin->get('/admin/system');
     $admin->post('/adminaction/addcategory', ['name' => 'Lab category', 'description' => 'For the HTTP smoke test']);
 
@@ -98,6 +149,19 @@ try {
     check($user->redirectPath === '/login/register', 'Registration did not complete.');
     $user->get('/login');
     $user->post('/action/login', ['email' => $email, 'password' => $password]);
+    $user->get('/');
+    $user->post('/adminaction/appearance/theme', ['operation' => 'remove']);
+    check($user->redirectPath === '/admin' && $user->get($themePath) === $css, 'A member could remove the theme.');
+
+    $admin->get($appearancePath);
+    $admin->post('/adminaction/appearance/logo', ['operation' => 'remove']);
+    $user->get($logoPath, 404);
+    $admin->get($appearancePath);
+    $admin->post('/adminaction/appearance/theme', ['operation' => 'remove']);
+    $user->get($themePath, 404);
+    $dashboard = html_entity_decode($admin->get('/admin/dashboard'));
+    check(str_contains($dashboard, '/img/phpback.svg') && ! str_contains($dashboard, $themePath), 'Default appearance was not restored.');
+
     $category = find('/<option value="([1-9][0-9]*)"[^>]*>\s*Lab category\s*</', $user->get('/postidea'), 'Lab category missing from the idea form.');
     $image = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLBeAAAAABJRU5ErkJggg==', true);
     $user->post('/action/newidea', [

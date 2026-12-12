@@ -4,7 +4,8 @@
 <div class="max-w-md mx-auto py-12">
     <div class="bg-card text-card-foreground rounded-lg border shadow-sm p-8 text-center">
         <div class="mb-8 flex justify-center">
-            <img src="<?= base_url('img/phpback.svg') ?>" alt="PHPBack" class="h-12 object-contain">
+            <img src="<?= esc($customLogoUrl ?? base_url('img/phpback.svg'), 'attr') ?>"
+                alt="<?= esc(isset($customLogoUrl) ? $title : 'PHPBack', 'attr') ?>" class="h-12 object-contain">
         </div>
         
         <h2 class="text-2xl font-bold tracking-tight mb-6"><?= esc($lang['label_admin_panel'] ?? 'Admin Panel') ?></h2>

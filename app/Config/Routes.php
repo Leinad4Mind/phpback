@@ -101,6 +101,7 @@ $routes->group('action', ['filter' => 'login'], static function (RouteCollection
 
 // Serve an idea attachment through a controller (files live outside web root)
 $routes->get('download/attachment/(:num)', 'Download::attachment/$1');
+$routes->get('appearance/(logo|theme)', 'Appearance::asset/$1');
 
 /*
  * -------------------------------------------------------------------------
@@ -142,6 +143,7 @@ $routes->group('adminaction', ['filter' => 'admin:2'], static function (RouteCol
     $routes->post('unban', 'Adminaction::unban');
 });
 $routes->group('adminaction', ['filter' => 'admin:3'], static function (RouteCollection $routes): void {
+    $routes->post('appearance/(logo|theme)', 'Appearance::update/$1');
     $routes->post('editsettings', 'Adminaction::editsettings');
     $routes->post('editadmin', 'Adminaction::editadmin');
     $routes->post('addcategory', 'Adminaction::addcategory');

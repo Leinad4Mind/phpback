@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\AppearanceAssetModel;
 use App\Models\CategoryModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
@@ -115,6 +116,17 @@ abstract class BaseController extends Controller
             'lang'       => $lang,
             'langCode'   => (string) ($lang['lang_code'] ?? 'en'),
             'langDir'    => (string) ($lang['lang_dir'] ?? 'ltr'),
+        ] + $this->appearanceData();
+    }
+
+    /** @return array{customLogoUrl: ?string, customCssUrl: ?string} */
+    protected function appearanceData(): array
+    {
+        $active = model(AppearanceAssetModel::class)->activeKinds();
+
+        return [
+            'customLogoUrl' => in_array('logo', $active, true) ? site_url('appearance/logo') : null,
+            'customCssUrl' => in_array('theme', $active, true) ? site_url('appearance/theme') : null,
         ];
     }
 

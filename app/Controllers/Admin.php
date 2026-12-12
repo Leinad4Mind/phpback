@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\AppearanceAssetModel;
 use App\Models\CategoryModel;
 use App\Models\FlagModel;
 use App\Models\IdeaModel;
@@ -25,6 +26,7 @@ class Admin extends BaseController
 
         $data          = $this->defaultData();
         $data['error'] = $error !== '' ? $error : (session('error') ?? '');
+        $data['customCssUrl'] = null;
 
         return view('admin/login', $data);
     }
@@ -121,7 +123,9 @@ class Admin extends BaseController
         $settings = model(SettingModel::class);
         $data     = $this->adminData();
         $data['active'] = 'system';
-        $data['systemTab'] = $this->request->getGet('tab') === 'categories' ? 'categories' : 'general';
+        $tab = $this->request->getGet('tab');
+        $data['systemTab'] = in_array($tab, ['categories', 'appearance'], true) ? $tab : 'general';
+        $data['appearanceAvailable'] = model(AppearanceAssetModel::class)->isAvailable();
 
         $data['settings']    = $settings->all();
         $data['adminusers']  = model(UserModel::class)->getAdmins();
@@ -140,6 +144,6 @@ class Admin extends BaseController
         return [
             'lang'  => $this->langArray(),
             'title' => (string) model(SettingModel::class)->get('title'),
-        ];
+        ] + $this->appearanceData();
     }
 }

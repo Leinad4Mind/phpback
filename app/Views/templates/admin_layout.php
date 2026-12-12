@@ -33,6 +33,9 @@ $navData = ['adminLinks' => $adminLinks, 'active' => $active];
         })();
     </script>
     <?= vite_tags() ?>
+    <?php if ($active !== 'system' && ! empty($customCssUrl)): ?>
+        <link rel="stylesheet" href="<?= esc($customCssUrl, 'attr') ?>">
+    <?php endif; ?>
 </head>
 
 <body class="bg-muted min-h-screen flex flex-col font-sans antialiased dark:bg-background">
@@ -44,7 +47,9 @@ $navData = ['adminLinks' => $adminLinks, 'active' => $active];
                 <!-- Logo & Nav -->
                 <div class="flex min-w-0 items-center gap-8">
                     <a href="<?= base_url('admin/dashboard') ?>" class="flex min-w-0 items-center gap-3 hover:opacity-90">
-                        <img src="<?= base_url('img/phpback.svg') ?>" alt="PHPBack" class="h-auto w-full max-w-36 sm:h-8 sm:w-auto sm:max-w-none sm:shrink-0">
+                        <img src="<?= esc($customLogoUrl ?? base_url('img/phpback.svg'), 'attr') ?>"
+                            alt="<?= esc(isset($customLogoUrl) ? $title : 'PHPBack', 'attr') ?>"
+                            class="h-auto max-h-8 w-full max-w-36 object-contain sm:h-8 sm:w-auto sm:max-w-48 sm:shrink-0">
                         <span class="hidden truncate font-bold tracking-tight sm:inline"><?= esc($adminLabel) ?></span>
                     </a>
 

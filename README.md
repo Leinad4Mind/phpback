@@ -17,6 +17,7 @@ Please, visit the project website for more information: [http://www.phpback.org/
 * PHP 8.2+ (PHP 8.4 recommended) with `ctype`, `fileinfo`, `intl`, `mbstring` and `session`.
 * MySQL 8.0+ or MariaDB 11.4+ with the `mysqli` PHP extension. For development, PostgreSQL uses `pgsql` and SQLite uses `sqlite3`.
 * Enable `curl` for Google sign-in or Cloudflare Turnstile. Google reCAPTCHA uses `openssl` and `allow_url_fopen`. Encrypted SMTP uses `openssl`.
+* Enable `dom` to upload SVG logos.
 * A web server serving `public/` and write access for PHP to the `writable/` directory.
 
 ## Installation
