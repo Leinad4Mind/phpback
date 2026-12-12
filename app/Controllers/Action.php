@@ -102,6 +102,7 @@ class Action extends BaseController
             $this->issueRememberCookie((int) $user->id);
         }
 
+        // A redirect is a new response: carry over the cookies set above.
         return redirect()->to('/')->withCookies();
     }
 
@@ -110,7 +111,6 @@ class Action extends BaseController
         $this->clearRememberCookie();
         phpback_logout();
 
-        // A redirect is a new response: carry over the cookies set above.
         return redirect()->to('/')->withCookies();
     }
 
@@ -262,14 +262,6 @@ class Action extends BaseController
         if (mb_strlen(strip_tags($desc)) < 20) {
             return redirect()->to('postidea/errordesc')->withInput();
         }
-
-        // Validate any attachment BEFORE creating the idea, so a bad file never
-        // leaves a half-created idea behind.
-        $file      = $this->request->getFile('attachment');
-        $hasUpload = $file !== null && $file->isValid() && $file->getError() !== UPLOAD_ERR_NO_FILE;
-        if ($hasUpload && ($uploadError = $this->validateAttachment($file)) !== null) {
-            return redirect()->to('postidea/' . $uploadError)->withInput();
-        }
         // Same limits as editing: upgraded installations can have a 255-byte TINYTEXT title.
         if (mb_strlen($title) > 100 || strlen($title) > 255) {
             return redirect()->to('postidea/errortitlelong')->withInput();
@@ -280,6 +272,14 @@ class Action extends BaseController
         // Each idea emails the administrators: at most 5 at once, then one every 12 minutes.
         if (! is_admin(1) && ! service('throttler')->check('newidea_' . $userId, 5, HOUR)) {
             return redirect()->to('postidea/toomany')->withInput();
+        }
+
+        // Validate any attachment BEFORE creating the idea, so a bad file never
+        // leaves a half-created idea behind.
+        $file      = $this->request->getFile('attachment');
+        $hasUpload = $file !== null && $file->isValid() && $file->getError() !== UPLOAD_ERR_NO_FILE;
+        if ($hasUpload && ($uploadError = $this->validateAttachment($file)) !== null) {
+            return redirect()->to('postidea/' . $uploadError)->withInput();
         }
 
         $ideas  = model(IdeaModel::class);
