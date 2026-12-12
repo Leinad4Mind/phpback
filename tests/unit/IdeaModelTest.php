@@ -131,4 +131,15 @@ final class IdeaModelTest extends CIUnitTestCase
         $this->assertSame('considered', $ideas->find($ideaId)->status);
         $this->assertSame(1, (int) model(CategoryModel::class)->find($this->catId)->ideas);
     }
+
+    public function testCommentCounterNeverDropsBelowZero(): void
+    {
+        $ideas = model(IdeaModel::class);
+        $id    = $this->makeIdea('Counted idea here');
+
+        $ideas->adjustComments($id, 2);
+        $this->assertSame(2, (int) $ideas->find($id)->comments);
+        $ideas->adjustComments($id, -5);
+        $this->assertSame(0, (int) $ideas->find($id)->comments);
+    }
 }

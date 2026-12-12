@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\AttachmentModel;
 use App\Models\CategoryModel;
+use App\Models\CommentModel;
 use App\Models\IdeaModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
 use App\Models\UserModel;
+use App\Models\VoteModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -143,5 +145,51 @@ final class HomeTest extends CIUnitTestCase
 
         $settings->updateValue($id, 'english');
         $this->withSession([])->get('login')->assertSee('Forgot your password?');
+    }
+
+    public function testIdeaAndProfilePagesDoNotQueryOncePerComment(): void
+    {
+        $users   = model(UserModel::class);
+        $authorId = (int) $users->findByEmail('author@example.com')->id;
+        $other   = model(IdeaModel::class)->addIdea('Another idea to talk about', 'We would love a dark theme here', $authorId, $this->catId);
+        model(IdeaModel::class)->update($other, ['status' => 'considered']);
+
+        $comment = function (int $n) use ($users, $other, $authorId): void {
+            for ($i = 0; $i < $n; $i++) {
+                $id = (int) $users->createUser('Commenter ' . $i . uniqid(), uniqid('c', true) . '@example.com', 'secret123', 10);
+                model(CommentModel::class)->add($this->ideaId, 'Comment from ' . $id, $id);
+                model(CommentModel::class)->add($other, 'By the author', $authorId);
+                model(VoteModel::class)->castVote($other, $authorId, 1);
+            }
+        };
+        $author = ['isLoggedIn' => true, 'userid' => $authorId, 'username' => 'Author', 'isadmin' => 0];
+
+        $comment(1);
+        // Warm the per-process caches (settings, table list) before counting.
+        $this->countQueries(fn () => $this->withSession([])->get('idea/' . $this->ideaId));
+        $this->countQueries(fn () => $this->withSession($author)->get('profile/' . $authorId));
+        $ideaQueries    = $this->countQueries(fn () => $this->withSession([])->get('idea/' . $this->ideaId));
+        $profileQueries = $this->countQueries(fn () => $this->withSession($author)->get('profile/' . $authorId));
+
+        $comment(5);
+        $this->assertSame($ideaQueries, $this->countQueries(fn () => $this->withSession([])->get('idea/' . $this->ideaId)));
+        $this->assertSame($profileQueries, $this->countQueries(fn () => $this->withSession($author)->get('profile/' . $authorId)));
+        $this->withSession([])->get('idea/' . $this->ideaId)->assertSee('Commenter 4');
+    }
+
+    private function countQueries(callable $request): int
+    {
+        $count    = 0;
+        $listener = static function () use (&$count): void {
+            $count++;
+        };
+        \CodeIgniter\Events\Events::on('DBQuery', $listener);
+        try {
+            $request()->assertOK();
+        } finally {
+            \CodeIgniter\Events\Events::removeListener('DBQuery', $listener);
+        }
+
+        return $count;
     }
 }

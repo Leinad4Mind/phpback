@@ -690,11 +690,9 @@ class Action extends BaseController
     private function notifyCommentParticipants(object $idea, int $actorId): void
     {
         $ideaId = (int) $idea->id;
-        $users  = model(UserModel::class);
         $emails = [];
-        foreach (model(CommentModel::class)->forIdea($ideaId) as $comment) {
-            $user = $users->find((int) $comment->userid);
-            if ($user !== null && (int) $user->id !== $actorId && UserModel::activeBanDays($user) === null) {
+        foreach (model(CommentModel::class)->participants($ideaId) as $user) {
+            if ((int) $user->id !== $actorId && UserModel::activeBanDays($user) === null) {
                 $emails[$user->email] = true;
             }
         }

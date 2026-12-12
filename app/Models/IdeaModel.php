@@ -47,6 +47,27 @@ class IdeaModel extends Model
         return $this->decorate($this->find($id));
     }
 
+    /**
+     * Several ideas in one query, decorated and keyed by id.
+     *
+     * @param list<int> $ids
+     * @return array<int, object>
+     */
+    public function getIdeasById(array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === []) {
+            return [];
+        }
+
+        $keyed = [];
+        foreach ($this->decorateMany($this->whereIn('id', $ids)->findAll()) as $idea) {
+            $keyed[(int) $idea->id] = $idea;
+        }
+
+        return $keyed;
+    }
+
     public static function textVersion(object $idea): string
     {
         return hash('sha256', serialize([$idea->title, $idea->content]));
@@ -278,12 +299,16 @@ class IdeaModel extends Model
             && $this->db->affectedRows() === 1;
     }
 
+    /** Changes the comment counter in one statement, never below zero. */
     public function adjustComments(int $id, int $delta): void
     {
-        $idea = $this->find($id);
-        if ($idea !== null) {
-            $this->update($id, ['comments' => max(0, (int) $idea->comments + $delta)]);
+        if ($delta === 0) {
+            return;
         }
+
+        $n    = abs($delta);
+        $expr = $delta > 0 ? "comments + {$n}" : "CASE WHEN comments > {$n} THEN comments - {$n} ELSE 0 END";
+        $this->builder()->where('id', $id)->set('comments', $expr, false)->update();
     }
 
     /**

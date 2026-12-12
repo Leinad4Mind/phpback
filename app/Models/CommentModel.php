@@ -44,4 +44,33 @@ class CommentModel extends Model
     {
         return $this->where('ideaid', $ideaId)->countAllResults();
     }
+
+    /**
+     * An idea's comments with their author's name as `user`, in one query.
+     *
+     * @return list<object>
+     */
+    public function forIdeaWithAuthors(int $ideaId): array
+    {
+        return $this->select('comments.*, users.name AS user')
+            ->join('users', 'users.id = comments.userid', 'left')
+            ->where('comments.ideaid', $ideaId)
+            ->orderBy('comments.id', 'ASC')
+            ->findAll();
+    }
+
+    /**
+     * Everyone who commented on an idea (id, email, banned), once each.
+     *
+     * @return list<object>
+     */
+    public function participants(int $ideaId): array
+    {
+        return $this->db->table('users')
+            ->distinct()
+            ->select('users.id, users.email, users.banned')
+            ->join('comments', 'comments.userid = users.id')
+            ->where('comments.ideaid', $ideaId)
+            ->get()->getResult();
+    }
 }

@@ -139,10 +139,9 @@ class Home extends BaseController
         $author     = $users->find((int) $idea->authorid);
         $idea->user = $author->name ?? '';
 
-        $comments = model(CommentModel::class)->forIdea((int) $id);
+        $comments = model(CommentModel::class)->forIdeaWithAuthors((int) $id);
         foreach ($comments as $comment) {
-            $commentUser   = $users->find((int) $comment->userid);
-            $comment->user = $commentUser->name ?? '';
+            $comment->user ??= '';
         }
 
         $data                = $this->defaultData();
@@ -199,8 +198,10 @@ class Home extends BaseController
         }
 
         $comments = [];
-        foreach (model(CommentModel::class)->forUser((int) $id, 20) as $comment) {
-            $idea = model(IdeaModel::class)->getIdea((int) $comment->ideaid);
+        $recent       = model(CommentModel::class)->forUser((int) $id, 20);
+        $commentIdeas = model(IdeaModel::class)->getIdeasById(array_column($recent, 'ideaid'));
+        foreach ($recent as $comment) {
+            $idea = $commentIdeas[(int) $comment->ideaid] ?? null;
             if ($idea !== null && ! $this->canViewIdea($idea)) {
                 continue;
             }
@@ -344,10 +345,12 @@ class Home extends BaseController
      */
     private function userVotes(int $userId): array
     {
-        $list = [];
-        foreach (model(VoteModel::class)->forUser($userId) as $vote) {
+        $list  = [];
+        $votes = model(VoteModel::class)->forUser($userId);
+        $ideas = model(IdeaModel::class)->getIdeasById(array_column($votes, 'ideaid'));
+        foreach ($votes as $vote) {
             $list[] = [
-                'idea'   => model(IdeaModel::class)->getIdea((int) $vote->ideaid),
+                'idea'   => $ideas[(int) $vote->ideaid] ?? null,
                 'number' => (int) $vote->number,
                 'id'     => (int) $vote->id,
             ];
