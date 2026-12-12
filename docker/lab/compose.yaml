@@ -1,0 +1,88 @@
+name: phpback-lab
+
+x-php-build: &php-build
+  context: ../..
+  dockerfile: docker/lab/Dockerfile
+  args:
+    PHP_VERSION: ${LAB_PHP_VERSION:-8.4}
+
+x-php-service: &php-service
+  depends_on:
+    db:
+      condition: service_healthy
+  tmpfs:
+    - /app/writable
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: phpback
+      MARIADB_USER: phpback
+      MARIADB_PASSWORD: phpback_lab
+      MARIADB_ROOT_PASSWORD: phpback_lab_root
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  web:
+    <<: *php-service
+    build:
+      <<: *php-build
+      target: web
+    environment:
+      CI_ENVIRONMENT: production
+      app_baseURL: http://127.0.0.1:${LAB_PORT:-18084}/
+      database_default_hostname: db
+      database_default_database: phpback
+      database_default_username: phpback
+      database_default_password: phpback_lab
+      database_default_DBPrefix: ${LAB_DB_PREFIX:-}
+    ports:
+      - "127.0.0.1:${LAB_PORT:-18084}:8080"
+    volumes:
+      - ../../app:/app/app:ro
+      - ../../public:/app/public:ro
+      - ../../spark:/app/spark:ro
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/install') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  tests:
+    <<: *php-service
+    profiles: [test]
+    build:
+      <<: *php-build
+      target: tests
+    environment:
+      MARIADB_HOST: db
+      MARIADB_PORT: "3306"
+      MARIADB_USER: root
+      MARIADB_PASS: phpback_lab_root
+    volumes:
+      - ../../app:/app/app:ro
+      - ../../public:/app/public:ro
+      - ../../tests:/app/tests:ro
+      - ../../phpunit.xml.dist:/app/phpunit.xml.dist:ro
+
+  frontend:
+    profiles: [test]
+    image: node:22-bookworm
+    working_dir: /app
+    volumes:
+      - ../../resources:/app/resources:ro
+      - ../../package.json:/app/package.json:ro
+      - ../../package-lock.json:/app/package-lock.json:ro
+      - ../../tsconfig.json:/app/tsconfig.json:ro
+      - ../../tsconfig.node.json:/app/tsconfig.node.json:ro
+      - ../../vite.config.ts:/app/vite.config.ts:ro
+    command: ["sh", "-ec", "npm ci && npm run typecheck && npm test"]
+
+volumes:
+  database:

@@ -67,6 +67,11 @@ GitHub Actions also builds the ZIP and attaches it to published releases.
 GitHub's automatically generated `Source code (zip)` and
 `Source code (tar.gz)` downloads contain the tracked repository files.
 
+## Local Docker lab
+
+Run PHPBack on PHP 8.2–8.5 with MariaDB, open the installer in a browser,
+and run the PHP, Vue and HTTP tests. [Local Docker lab guide](docker/lab/README.md)
+
 ## Frontend development
 Deploys do **not** need Node: the compiled assets are committed in `public/dist`.
 Node (20+) is only required when working on the frontend sources in
