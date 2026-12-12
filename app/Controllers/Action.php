@@ -121,6 +121,14 @@ class Action extends BaseController
         $votes  = (int) $this->request->getPost('votes');
         $userId = current_user_id();
 
+        if (! $this->canParticipate()) {
+            if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
+                return $this->response->setStatusCode(403)->setJSON(['success' => false, 'error' => $this->lang('error_confirm_to_post'), 'csrfHash' => csrf_hash()]);
+            }
+
+            return redirect()->to($this->visibleIdeaUrl($ideaId))->with('emailVerification', 'error_confirm_to_post');
+        }
+
         if (model(VoteModel::class)->castVote($ideaId, $userId, $votes)) {
             model(LogModel::class)->add(
                 str_replace(['%s1', '%s2', '%s3'], ["#{$ideaId}", (string) $votes, current_username()], (string) $this->lang('log_idea_voted')),
@@ -328,6 +336,10 @@ class Action extends BaseController
         $following = $this->request->getPost('follow');
         $followers = model(IdeaFollowerModel::class);
         $redirect = redirect()->to($idea->url);
+        // Unfollowing stays open; following needs a confirmed address.
+        if ($following === '1' && ! $this->canParticipate()) {
+            return $redirect->with('emailVerification', 'error_confirm_to_post');
+        }
         if (! in_array($following, ['0', '1'], true)
             || ! $followers->isAvailable()
             || ! $followers->setFollowing((int) $idea->id, current_user_id(), $following === '1')) {
@@ -356,7 +368,7 @@ class Action extends BaseController
 
     public function newidea()
     {
-        if (! $this->canPublish()) {
+        if (! $this->canParticipate()) {
             return redirect()->to('/')->with('emailVerification', 'error_confirm_to_post');
         }
 
@@ -497,7 +509,7 @@ class Action extends BaseController
             throw PageNotFoundException::forPageNotFound();
         }
 
-        if (! $this->canPublish()) {
+        if (! $this->canParticipate()) {
             if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
                 return $this->response->setStatusCode(403)->setJSON(['success' => false, 'error' => $this->lang('error_confirm_to_post'), 'csrfHash' => csrf_hash()]);
             }

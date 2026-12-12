@@ -153,11 +153,12 @@ abstract class BaseController extends Controller
     }
 
     /**
-     * Publishing (ideas, comments, edits) needs a confirmed email address, so
-     * nobody can post under an address they do not own. Administrators are
+     * Taking part (ideas, comments, edits, votes, following) needs a confirmed
+     * email address, so nobody acts under an address they do not own.
+     * Withdrawing a vote or unfollowing stays open. Administrators are
      * appointed by other administrators and are exempt.
      */
-    protected function canPublish(): bool
+    protected function canParticipate(): bool
     {
         $userId = current_user_id();
         if (! is_logged_in() || $userId === null) {

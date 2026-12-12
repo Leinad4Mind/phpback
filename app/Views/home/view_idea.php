@@ -43,7 +43,7 @@
     <div class="flex flex-col sm:flex-row gap-6">
         
         <!-- Left Column: Voting -->
-        <?php if (is_logged_in() && in_array($idea->status, \App\Models\VoteModel::VOTABLE_STATUSES, true)): ?>
+        <?php if (is_logged_in() && $canParticipate && in_array($idea->status, \App\Models\VoteModel::VOTABLE_STATUSES, true)): ?>
         <div class="shrink-0" data-vue-component="VoteButton" data-props="<?= esc(json_encode([
             'ideaId' => (int) $idea->id,
             'initialTotalVotes' => (int) $idea->votes,

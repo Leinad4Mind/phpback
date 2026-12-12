@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\CategoryModel;
 use App\Models\CommentModel;
 use App\Models\EmailVerificationModel;
+use App\Models\IdeaFollowerModel;
 use App\Models\IdeaModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
+use App\Models\VoteModel;
 use CodeIgniter\Config\Services;
 use CodeIgniter\HTTP\Response;
 use CodeIgniter\HTTP\URI;
@@ -115,7 +117,7 @@ final class EmailVerificationTest extends CIUnitTestCase
         $comment = $this->withSession($session)->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->post('action/comment', ['idea_id' => $ideaId, 'content' => 'Hello']);
         $comment->assertStatus(403);
-        $comment->assertJSONFragment(['success' => false, 'error' => 'Confirm your email address to post ideas and comments: open the link we sent you, or ask for a new one below.']);
+        $comment->assertJSONFragment(['success' => false, 'error' => 'Confirm your email address to post, comment, vote and follow ideas: open the link we sent you, or ask for a new one below.']);
         $this->withSession($session)->get('editidea/' . $ideaId)->assertStatus(403);
         $this->assertSame(1, $ideas->where('authorid', $id)->countAllResults());
         $this->assertSame(0, model(CommentModel::class)->countForIdea($ideaId));
@@ -127,6 +129,50 @@ final class EmailVerificationTest extends CIUnitTestCase
         $this->withSession($session)->get('editidea/' . $ideaId)->assertOK();
         $this->assertSame(2, $ideas->where('authorid', $id)->countAllResults());
         $this->assertSame(1, model(CommentModel::class)->countForIdea($ideaId));
+    }
+
+    public function testUnconfirmedMembersCannotVoteOrFollowButCanUndo(): void
+    {
+        $users   = model(UserModel::class);
+        $author  = (int) $users->createUser('Author', 'author@example.com', 'secret123', 10);
+        $id      = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
+        $session = $this->session($id, $users);
+        $ideas   = model(IdeaModel::class);
+        $ideaId  = $ideas->addIdea('An idea to vote on here', 'A description long enough to be accepted.', $author, model(CategoryModel::class)->addCategory('General', 'd'));
+        $ideas->update($ideaId, ['status' => 'considered']);
+        $other   = $ideas->addIdea('Another idea to vote on', 'A description long enough to be accepted.', $author, 1);
+        $ideas->update($other, ['status' => 'considered']);
+        $followers = model(IdeaFollowerModel::class);
+
+        $page = $this->withSession($session)->get('idea/' . $ideaId);
+        $page->assertOK();
+        $this->assertStringNotContainsString('data-vue-component="VoteButton"', $page->getBody());
+        $page->assertDontSee('Follow idea', 'button');
+
+        $vote = $this->withSession($session)->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->post('action/vote', ['ideaid' => $ideaId, 'votes' => 2]);
+        $vote->assertStatus(403);
+        $vote->assertJSONFragment(['success' => false]);
+        $this->withSession($session)->post('action/follow-idea/' . $ideaId, ['follow' => '1'])
+            ->assertSessionHas('emailVerification', 'error_confirm_to_post');
+        $this->assertSame(0, (int) $ideas->find($ideaId)->votes);
+        $this->assertFalse($followers->isFollowing($ideaId, $id));
+
+        // A vote and a follow from before the rule can still be withdrawn.
+        model(VoteModel::class)->castVote($other, $id, 3);
+        $followers->setFollowing($other, $id, true);
+        $voteId = (int) model(VoteModel::class)->forUserAndIdea($id, $other)->id;
+        $this->withSession($session)->get('idea/' . $other)->assertSee('Unfollow idea', 'button');
+        $this->withSession($session)->post('action/unvote', ['id' => $voteId]);
+        $this->withSession($session)->post('action/follow-idea/' . $other, ['follow' => '0']);
+        $this->assertSame(10, (int) $users->find($id)->votes);
+        $this->assertFalse($followers->isFollowing($other, $id));
+
+        $users->markEmailVerified($id);
+        $this->withSession($session)->post('action/vote', ['ideaid' => $ideaId, 'votes' => 2]);
+        $this->withSession($session)->post('action/follow-idea/' . $ideaId, ['follow' => '1']);
+        $this->assertSame(2, (int) $ideas->find($ideaId)->votes);
+        $this->assertTrue($followers->isFollowing($ideaId, $id));
     }
 
     public function testAdministratorsPublishWithoutConfirming(): void

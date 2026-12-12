@@ -152,10 +152,15 @@ class Home extends BaseController
         $data['attachments'] = model(AttachmentModel::class)->forIdea((int) $id);
         $data['userVote']    = is_logged_in() ? model(VoteModel::class)->forUserAndIdea(current_user_id(), (int) $id) : null;
         $data['canEditIdea'] = $this->canEditIdea($idea);
+        $data['canParticipate'] = $this->canParticipate();
         $followers = model(IdeaFollowerModel::class);
         $data['isFollowingIdea'] = is_logged_in() && $followers->isAvailable()
             ? $followers->isFollowing((int) $idea->id, current_user_id())
             : null;
+        // Unconfirmed members may still unfollow, but get no button to follow.
+        if ($data['isFollowingIdea'] === false && ! $data['canParticipate']) {
+            $data['isFollowingIdea'] = null;
+        }
 
         return $this->render('home/view_idea', $data);
     }
@@ -254,7 +259,7 @@ class Home extends BaseController
         if ($response = $this->checkBan()) {
             return $response;
         }
-        if (is_logged_in() && ! $this->canPublish()) {
+        if (is_logged_in() && ! $this->canParticipate()) {
             return redirect()->to('/')->with('emailVerification', 'error_confirm_to_post');
         }
         if (! is_logged_in()) {
