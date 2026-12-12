@@ -46,11 +46,10 @@ $navData = ['adminLinks' => $adminLinks, 'active' => $active];
             <div class="flex h-16 items-center justify-between gap-2">
                 <!-- Logo & Nav -->
                 <div class="flex min-w-0 items-center gap-8">
-                    <a href="<?= base_url('admin/dashboard') ?>" class="flex min-w-0 items-center gap-3 hover:opacity-90">
+                    <a href="<?= base_url('admin/dashboard') ?>" class="flex min-w-0 items-center hover:opacity-90">
                         <img src="<?= esc($customLogoUrl ?? base_url('img/phpback.svg'), 'attr') ?>"
                             alt="<?= esc(isset($customLogoUrl) ? $title : 'PHPBack', 'attr') ?>"
                             class="h-auto max-h-8 w-full max-w-36 object-contain sm:h-8 sm:w-auto sm:max-w-48 sm:shrink-0">
-                        <span class="hidden truncate font-bold tracking-tight sm:inline"><?= esc($adminLabel) ?></span>
                     </a>
 
                     <nav aria-label="<?= esc($adminLabel, 'attr') ?>" class="hidden shrink-0 items-center gap-1 xl:flex">
