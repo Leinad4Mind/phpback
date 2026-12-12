@@ -118,7 +118,7 @@
     <!-- Footer -->
     <footer class="border-t bg-muted/40 mt-auto">
         <div class="container mx-auto px-4 py-6 text-center text-sm text-muted-foreground">
-            &copy; 2014-<?= date('Y') ?> - Powered by <a href="http://www.phpback.org/" target="_blank" rel="noopener"
+            &copy; 2014-<?= date('Y') ?> - Powered by <a href="https://github.com/Leinad4Mind/phpback" target="_blank" rel="noopener"
                 class="font-medium hover:underline">PHPBack</a>
         </div>
     </footer>
