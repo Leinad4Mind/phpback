@@ -88,6 +88,8 @@ dependencies:
 
 The [chart guide](helm/phpback/README.md) covers the values, private registry login and upgrades from an existing Uservoice deployment.
 
+The [phpBB integration](integrations/phpbb/README.md) lets members use their forum account to sign in to PHPBack.
+
 ## Local Docker lab
 
 Run PHPBack on PHP 8.2–8.5 with MariaDB, open the installer in a browser,

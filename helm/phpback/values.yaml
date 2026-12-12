@@ -15,6 +15,15 @@ app:
   baseURL: ""
   extraEnv: []
 
+phpbb:
+  enabled: false
+  # Forum base URL, including its directory when installed under a subpath.
+  forumUrl: ""
+  # Optional internal HTTPS URL for the exchange endpoint.
+  exchangeUrl: ""
+  # Secret containing PHPBACK_SSO_CLIENT_SECRET.
+  existingSecret: ""
+
 database:
   # DB_HOST, DB_NAME, DB_USER and DB_PASSWORD are required.
   # Other DB_* keys from the existing Uservoice Secret are optional.

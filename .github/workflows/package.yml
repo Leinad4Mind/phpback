@@ -71,6 +71,13 @@ jobs:
         shell: pwsh
         run: ./scripts/build-release.ps1
 
+      - name: Build phpBB extension ZIP
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath './scripts/build-phpbb-extension.ps1') {
+            ./scripts/build-phpbb-extension.ps1
+          }
+
       - name: Run migrations and seeders from the extracted ZIP
         run: |
           unzip -q build/phpback.zip -d build/smoke
@@ -91,7 +98,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: phpback
-          path: build/phpback.zip
+          path: |
+            build/phpback.zip
+            build/phpback-phpbb-sso.zip
           if-no-files-found: error
 
   helm:
@@ -225,18 +234,22 @@ jobs:
         with:
           name: phpback-helm
 
-      - name: Publish the ZIP and Helm chart
+      - name: Publish ZIPs and Helm chart
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.target.outputs.tag }}
         run: |
           chart="phpback-${RELEASE_TAG#v}.tgz"
+          assets=(phpback.zip "$chart")
+          if [[ -f phpback-phpbb-sso.zip ]]; then
+            assets+=(phpback-phpbb-sso.zip)
+          fi
           if release=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null); then
             if [[ "$(jq -r .isDraft <<< "$release")" == true ]]; then
-              gh release upload "$RELEASE_TAG" phpback.zip "$chart" --repo "$GITHUB_REPOSITORY" --clobber
+              gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
               gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
             else
-              for asset in phpback.zip "$chart"; do
+              for asset in "${assets[@]}"; do
                 if ! jq -e --arg name "$asset" '.assets | any(.name == $name)' <<< "$release" >/dev/null; then
                   gh release upload "$RELEASE_TAG" "$asset" --repo "$GITHUB_REPOSITORY"
                 fi
@@ -244,6 +257,6 @@ jobs:
             fi
           else
             git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
-            gh release create "$RELEASE_TAG" phpback.zip "$chart" --repo "$GITHUB_REPOSITORY" \
+            gh release create "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
               --verify-tag --title "PHPBack $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi

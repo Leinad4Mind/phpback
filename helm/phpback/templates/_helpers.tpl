@@ -34,6 +34,20 @@ http://localhost:8080/
       key: {{ . }}
       optional: {{ not (has . $requiredKeys) }}
 {{- end }}
+{{- $phpbb := .Values.phpbb | default dict }}
+{{- if $phpbb.enabled }}
+- name: phpbbsso_forumUrl
+  value: {{ required "Set phpbb.forumUrl" $phpbb.forumUrl | quote }}
+{{- if $phpbb.exchangeUrl }}
+- name: phpbbsso_exchangeUrl
+  value: {{ $phpbb.exchangeUrl | quote }}
+{{- end }}
+- name: phpbbsso_clientSecret
+  valueFrom:
+    secretKeyRef:
+      name: {{ required "Set phpbb.existingSecret" $phpbb.existingSecret | quote }}
+      key: PHPBACK_SSO_CLIENT_SECRET
+{{- end }}
 {{- with .Values.app.extraEnv }}
 {{ toYaml . }}
 {{- end }}

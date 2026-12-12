@@ -36,6 +36,19 @@ echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username <github-user> --pa
 
 Create the Secret in the target namespace or reuse the one supplied by your secret manager. Set `database.existingSecret` if it has another name. For a private GHCR image, set `imagePullSecrets` to the name of a registry Secret with access to the package.
 
+## phpBB sign-in
+
+Enable the [PHPBack extension on the forum](../../integrations/phpbb/README.md) and create a Kubernetes Secret with the same `PHPBACK_SSO_CLIENT_SECRET` key. Set the forum callback to the PHPBack base URL followed by `/auth/phpbb/callback`.
+
+```yaml
+phpbb:
+  enabled: true
+  forumUrl: https://forum.example.org
+  existingSecret: phpback-forum-sso
+```
+
+Set `phpbb.exchangeUrl` if the PHPBack pod uses a separate HTTPS endpoint for the code exchange. The default uses the public forum's `/app.php/phpback/exchange` route.
+
 ```yaml
 imagePullSecrets:
   - name: dockerconfigjson
