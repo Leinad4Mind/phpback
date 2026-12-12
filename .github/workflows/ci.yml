@@ -61,15 +61,10 @@ jobs:
       - name: Build frontend assets
         run: npm run build
 
-      # public/dist is committed so self-hosted deploys don't need Node.
-      # Fail if the committed build no longer matches the sources.
-      - name: Verify committed frontend build is fresh
+      - name: Verify the frontend build output
         run: |
-          if [ -n "$(git status --porcelain public/dist)" ]; then
-            git status --porcelain public/dist
-            echo "::error::public/dist is stale. Run 'npm run build' locally and commit the result."
-            exit 1
-          fi
+          test -f public/dist/.vite/manifest.json
+          test -z "$(git ls-files public/dist)"
 
       - name: Run test suite (SQLite unit/feature + MariaDB upgrade)
         env:

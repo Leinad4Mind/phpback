@@ -1,4 +1,0 @@
-FROM nginx:1.28-alpine
-
-COPY docs/deploy-example/default.conf /etc/nginx/conf.d/default.conf
-COPY public/ /var/www/html/public/

@@ -46,7 +46,8 @@ services:
   web:
     build:
       context: ../..
-      dockerfile: docs/deploy-example/Dockerfile.nginx
+      dockerfile: docs/deploy-example/Dockerfile.php
+      target: nginx
     restart: unless-stopped
     depends_on:
       php-fpm:

@@ -59,8 +59,80 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "reuse_image=$reuse_image" >> "$GITHUB_OUTPUT"
 
-  package:
+  frontend:
     needs: target
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.target.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pack compiled frontend assets
+        run: |
+          version="${RELEASE_TAG#v}"
+          node scripts/package-frontend.mjs "${version:-0.0.0}" "$GITHUB_REPOSITORY" build/frontend
+          archive=$(npm pack --ignore-scripts ./build/frontend --pack-destination build)
+          mv "build/$archive" build/phpback-assets.tgz
+          tar -tzf build/phpback-assets.tgz | grep -Fx package/dist/.vite/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phpback-assets
+          path: build/phpback-assets.tgz
+          if-no-files-found: error
+
+  npm:
+    needs: [target, frontend]
+    if: needs.target.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      package: ${{ steps.publish.outputs.package }}
+    env:
+      RELEASE_TAG: ${{ needs.target.outputs.tag }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: https://npm.pkg.github.com
+      - uses: actions/download-artifact@v4
+        with:
+          name: phpback-assets
+      - name: Publish the frontend package to GitHub Packages
+        id: publish
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          package="@${GITHUB_REPOSITORY_OWNER,,}/phpback-assets@$version"
+          integrity="sha512-$(openssl dgst -sha512 -binary phpback-assets.tgz | openssl base64 -A)"
+          if ! result=$(npm view "$package" dist.integrity --registry=https://npm.pkg.github.com 2>&1); then
+            if ! grep -qi 'E404' <<< "$result"; then
+              echo "$result" >&2
+              exit 1
+            fi
+            channel=latest
+            if [[ "$version" == *-* ]]; then channel=next; fi
+            npm publish ./phpback-assets.tgz --ignore-scripts --registry=https://npm.pkg.github.com --tag "$channel"
+            result=$(npm view "$package" dist.integrity --registry=https://npm.pkg.github.com)
+          fi
+          if [[ "$result" != "$integrity" ]]; then
+            echo "::error::Published npm package differs from the release frontend build"
+            exit 1
+          fi
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: [target, frontend]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,9 +146,14 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: phpback-assets
+          path: build
+
       - name: Build deployment ZIP
         shell: pwsh
-        run: ./scripts/build-release.ps1
+        run: ./scripts/build-release.ps1 -FrontendArchive (Join-Path $PWD 'build/phpback-assets.tgz')
 
       - name: Build phpBB extension ZIP
         shell: pwsh
@@ -197,7 +274,7 @@ jobs:
           if-no-files-found: error
 
   image:
-    needs: target
+    needs: [target, npm]
     if: needs.target.outputs.tag != ''
     runs-on: ubuntu-latest
     env:
@@ -242,6 +319,13 @@ jobs:
           ref: ${{ needs.target.outputs.source }}
       - uses: docker/setup-qemu-action@v3
         if: steps.existing.outputs.digest == ''
+      - name: Configure registry access for the image build
+        if: steps.existing.outputs.digest == ''
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$RUNNER_TEMP/registry.npmrc"
       - uses: docker/build-push-action@v6
         id: build
         if: steps.existing.outputs.digest == ''
@@ -251,6 +335,11 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.repository.outputs.reference }}
+          build-args: |
+            FRONTEND_SOURCE=registry
+            FRONTEND_PACKAGE=${{ needs.npm.outputs.package }}
+          secret-files: |
+            npmrc=${{ runner.temp }}/registry.npmrc
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.source.outputs.commit }}

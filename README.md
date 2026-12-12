@@ -61,12 +61,16 @@ the test dependencies. For the deployment build, run the following command
 in a Git checkout with PowerShell 7.4+, PHP and Composer 2.
 
 ```sh
+npm ci
+npm run build
 pwsh -File scripts/build-release.ps1
 ```
 
-The script packages the current commit into `build/phpback.zip` and installs
-the production dependencies from `composer.lock` in a staging directory.
-GitHub Actions also builds the ZIP and attaches it to published releases.
+The script packages the current commit into `build/phpback.zip`, adds the frontend
+build and installs the production dependencies from `composer.lock` in a staging
+directory. GitHub Actions publishes the compiled frontend as the versioned
+`@leinad4mind/phpback-assets` package in GitHub Packages. The deployment ZIP and
+container image include those assets.
 GitHub's automatically generated `Source code (zip)` and
 `Source code (tar.gz)` downloads contain the tracked repository files.
 
@@ -102,22 +106,18 @@ Run PHPBack with Nginx, PHP-FPM and MariaDB using the production example.
 [Docker deployment guide](docs/deploy-example/README.md)
 
 ## Frontend development
-Deploys do **not** need Node: the compiled assets are committed in `public/dist`.
-Node (20+) is only required when working on the frontend sources in
-`resources/`:
+Use Node 22 to build the frontend from `resources/`:
 
 ```
 npm ci
 npm run dev        # Vite dev server with HMR (set VITE_DEV_SERVER = true in .env)
 npm test           # Vitest component tests
 npm run typecheck  # vue-tsc
-npm run build      # rebuild public/dist — commit the result
+npm run build      # generate public/dist locally
 ```
 
-After changing anything under `resources/`, run `npm run build` and commit the
-updated `public/dist` together with your change — CI fails if the committed
-build is stale. The UI language can be changed in Admin → System Settings;
-language packs live in `app/Language/phpback/`.
+`public/dist` is generated and ignored by Git. The UI language can be changed in
+Admin → System Settings. Language packs live in `app/Language/phpback/`.
 
 ## Upgrading from 1.3.x
 Point `.env` at your **existing** database — including the table prefix your

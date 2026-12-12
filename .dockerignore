@@ -1,0 +1,10 @@
+.git
+.env
+**/.env
+.npmrc
+**/.npmrc
+build/
+node_modules/
+public/dist/
+vendor/
+writable/

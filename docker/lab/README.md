@@ -8,6 +8,8 @@ without rebuilding the images.
 ## Open the app
 
 ```powershell
+npm ci
+npm run build
 $lab = @('--env-file', 'docker/lab/compose.env', '-f', 'docker/lab/compose.yaml')
 docker compose @lab up -d --build --wait web
 ```

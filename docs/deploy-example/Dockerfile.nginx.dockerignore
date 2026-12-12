@@ -1,6 +1,0 @@
-**
-!public/
-!public/**
-!docs/
-!docs/deploy-example/
-!docs/deploy-example/default.conf
