@@ -15,6 +15,7 @@ return [
     'text_phpbb_confirm_link' => 'Vincular a conta do fórum %s a esta conta?',
     'message_phpbb_linked' => 'Conta do fórum vinculada.',
     'error_phpbb_login' => 'Não foi possível entrar pelo fórum. Tente novamente.',
+    'error_phpbb_board' => 'Não foi possível verificar a instalação do fórum. Entre em contato com o administrador do site.',
     'error_phpbb_existing_account' => 'Entre na sua conta do PHPBack e vincule a conta do fórum pelo seu perfil.',
     'error_phpbb_already_linked' => 'Uma destas contas já tem um vínculo com o fórum.',
     'label_follow_idea' => 'Seguir ideia',

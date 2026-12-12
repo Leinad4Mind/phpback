@@ -27,7 +27,9 @@ The forum's callback must match the PHPBack URL exactly, including its subpath a
 
 The first sign-in provisions a PHPBack member. The member confirms their email in PHPBack before posting. Someone with an existing PHPBack account can use **Link forum account** in their own profile, then confirm the account shown on return from the forum. The link keeps their existing ideas, votes and local permissions. Administrators confirm with their current PHPBack password. To unlink the forum account, confirm a PHPBack password in the profile. Unlinking ends other PHPBack sessions. Each new forum sign-in checks whether the forum account is active and allowed to sign in. Existing PHPBack sessions follow PHPBack's local rules.
 
-The integration is for one forum database. When moving the same forum to another domain, keep its database and user IDs and update the URLs. Before connecting a different forum database, clear the existing forum links as part of the migration, because the two databases can assign the same ID to different members.
+The integration is for one forum database. PHPBack pins the forum's installation ID globally and stores just the numeric forum user ID per member. When moving the same forum to another domain, keep its database and update the URLs.
+
+When upgrading an installation with existing forum links, install the updated extension and apply its phpBB migrations with `php bin/phpbbcli.php db:migrate`. In the **original** forum, run `php bin/phpbbcli.php config:get phpback_board_id`. Set the returned ID as `phpbbsso.expectedBoardId` in the PHPBack `.env` file or `phpbb.expectedBoardId` in Helm. PHPBack uses this pin to preserve the earlier links and persists it once the forum has authenticated. A different forum is refused even if the configured URL or pin changes.
 
 To disable the integration, remove the PHPBack settings and disable the extension in phpBB. PHPBack retains its member accounts and ideas. A member who only signs in through the forum can set a local password from their profile or use email recovery with access to their registered address.
 

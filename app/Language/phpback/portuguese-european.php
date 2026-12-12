@@ -15,6 +15,7 @@ return [
     'text_phpbb_confirm_link' => 'Queres ligar a conta do fórum %s a esta conta?',
     'message_phpbb_linked' => 'Conta do fórum ligada.',
     'error_phpbb_login' => 'Não foi possível iniciar sessão através do fórum. Tenta novamente.',
+    'error_phpbb_board' => 'Não foi possível verificar a instalação do fórum. Contacte o administrador do site.',
     'error_phpbb_existing_account' => 'Entra na tua conta existente do PHPBack e liga a conta do fórum no teu perfil.',
     'error_phpbb_already_linked' => 'Uma destas contas já tem uma ligação ao fórum.',
     'label_follow_idea' => 'Seguir ideia',

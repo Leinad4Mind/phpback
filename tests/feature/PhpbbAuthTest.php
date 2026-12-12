@@ -23,6 +23,7 @@ final class PhpbbAuthTest extends CIUnitTestCase
 
     protected $refresh = true;
     protected $namespace = 'App';
+    private const BOARD_ID = '12345678123456781234567812345678';
 
     protected function setUp(): void
     {
@@ -130,6 +131,7 @@ final class PhpbbAuthTest extends CIUnitTestCase
         $users = model(UserModel::class);
         $member = $users->createPhpbbMember(12, 'Banned member', 'forum-member@example.test', 10);
         $users->setBan((int) $member->id, -1);
+        config(PhpbbSso::class)->expectedBoardId = self::BOARD_ID;
         $this->completeFlow()->assertRedirectTo(site_url('login/banned/-1'));
         $this->assertNull(current_user_id());
 
@@ -137,11 +139,33 @@ final class PhpbbAuthTest extends CIUnitTestCase
         $this->assertSame(2, $users->countAllResults());
     }
 
+    public function testExistingForumLinkRequiresAnExplicitPinBeforeMigration(): void
+    {
+        model(UserModel::class)->createPhpbbMember(12, 'Forum member', 'forum-member@example.test', 10);
+        $this->completeFlow()->assertSessionHas('phpbbSsoMessage', 'error_phpbb_board');
+        $this->assertNull(current_user_id());
+
+        config(PhpbbSso::class)->expectedBoardId = self::BOARD_ID;
+        $this->completeFlow()->assertRedirectTo(site_url('/'));
+        $this->assertNotNull(current_user_id());
+    }
+
+    public function testAForeignForumCannotReuseTheSameNumericId(): void
+    {
+        $this->completeFlow()->assertRedirectTo(site_url('/'));
+        session()->destroy();
+        $foreign = str_repeat('f', 32);
+        config(PhpbbSso::class)->expectedBoardId = $foreign;
+        $this->completeFlow([], ['board_id' => $foreign])->assertSessionHas('phpbbSsoMessage', 'error_phpbb_board');
+        $this->assertNull(current_user_id());
+        $this->assertSame(2, model(UserModel::class)->countAllResults());
+    }
+
     private function completeFlow(array $session = [], array $identity = [], ?array $flow = null): TestResponse
     {
         $flow ??= $this->flow();
         $response = $identity + [
-            'user_id' => 12, 'name' => 'Forum member', 'email' => 'forum-member@example.test',
+            'user_id' => 12, 'board_id' => self::BOARD_ID, 'name' => 'Forum member', 'email' => 'forum-member@example.test',
         ];
         $mock = new QueuedMockCURLRequest(config(App::class), new URI(), new Response(config(App::class)));
         $mock->setOutputs([json_encode($response, JSON_THROW_ON_ERROR)]);

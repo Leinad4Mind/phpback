@@ -42,6 +42,10 @@ http://localhost:8080/
 - name: phpbbsso_exchangeUrl
   value: {{ $phpbb.exchangeUrl | quote }}
 {{- end }}
+{{- if $phpbb.expectedBoardId }}
+- name: phpbbsso_expectedBoardId
+  value: {{ $phpbb.expectedBoardId | quote }}
+{{- end }}
 - name: phpbbsso_clientSecret
   valueFrom:
     secretKeyRef:

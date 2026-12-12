@@ -2,7 +2,7 @@
   "name": "leinad4mind/phpbacksso",
   "type": "phpbb-extension",
   "description": "Use a phpBB account to sign in to PHPBack.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "GPL-2.0-only",
   "authors": [
     { "name": "PHPBack contributors" }

@@ -174,6 +174,7 @@ try {
     $browser->request($exchange, 400, ['code_verifier' => str_repeat('0', 64)] + $payload, $client);
     $identity = json_decode($browser->request($exchange, 200, $payload, $client), true, flags: JSON_THROW_ON_ERROR);
     check($identity['user_id'] === (int) $member['phpbb_user_id'], 'The exchange returned the wrong forum member.');
+    check(preg_match('/\A[a-f0-9]{32}\z/', $identity['board_id']) === 1, 'The forum did not return its installation ID.');
     $browser->request($exchange, 400, $payload, $client);
 
     $forumDb = new PDO('sqlite:/var/phpbb-lab/forum.sqlite3');

@@ -25,6 +25,8 @@ phpbb:
   forumUrl: ""
   # Optional internal HTTPS URL for the exchange endpoint.
   exchangeUrl: ""
+  # Required once when upgrading from a release with unpinned forum links.
+  expectedBoardId: ""
   # Secret containing PHPBACK_SSO_CLIENT_SECRET.
   existingSecret: ""
 

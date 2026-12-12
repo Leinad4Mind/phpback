@@ -9,6 +9,7 @@ use App\Models\IdeaModel;
 use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
 use App\Models\PasswordResetModel;
+use App\Models\PhpbbBoardModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
@@ -337,7 +338,9 @@ class Home extends BaseController
      */
     private function phpbbEnabled(): bool
     {
-        return config(PhpbbSso::class)->isConfigured() && model(UserModel::class)->hasPhpbbIdentityColumn();
+        return config(PhpbbSso::class)->isConfigured()
+            && model(UserModel::class)->hasPhpbbIdentityColumn()
+            && model(PhpbbBoardModel::class)->isAvailable();
     }
 
     private function googleEnabled(): bool

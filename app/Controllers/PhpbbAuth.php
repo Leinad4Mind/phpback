@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\LogModel;
+use App\Models\PhpbbBoardModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
@@ -30,7 +31,7 @@ class PhpbbAuth extends BaseController
     {
         $settings = config(PhpbbSso::class);
         $users = model(UserModel::class);
-        if (! $settings->isConfigured() || ! $users->hasPhpbbIdentityColumn()
+        if (! $settings->isConfigured() || ! $users->hasPhpbbIdentityColumn() || ! model(PhpbbBoardModel::class)->isAvailable()
             || ! service('throttler')->check('phpbb_start_' . $this->request->getIPAddress(), 12, MINUTE)) {
             return $this->failure($ownerId);
         }
@@ -67,17 +68,23 @@ class PhpbbAuth extends BaseController
         $code = $this->request->getGet('code');
         $settings = config(PhpbbSso::class);
         $users = model(UserModel::class);
+        $boards = model(PhpbbBoardModel::class);
         if (! is_array($flow) || $flow['expires'] <= time()
             || ! is_string($state) || ! hash_equals($flow['state'], $state)
             || ! is_string($code) || ! preg_match('/\A[a-f0-9]{64}\z/', $code)
             || current_user_id() !== $ownerId
-            || ! $settings->isConfigured() || ! $users->hasPhpbbIdentityColumn()) {
+            || ! $settings->isConfigured() || ! $users->hasPhpbbIdentityColumn() || ! $boards->isAvailable()) {
             return $this->failure(current_user_id());
         }
 
         $identity = $this->exchange($settings, $code, $flow['verifier']);
         if ($identity === null) {
             return $this->failure($ownerId);
+        }
+        if (! $boards->accepts($identity['board_id'], $settings->expectedBoardId)) {
+            log_message('warning', 'PHPBack refused a forum identity because the installation could not be verified.');
+
+            return $this->failure($ownerId, 'error_phpbb_board');
         }
 
         $phpbbUserId = $identity['user_id'];
@@ -93,6 +100,7 @@ class PhpbbAuth extends BaseController
             }
             session()->set(self::LINK, [
                 'phpbbUserId' => $phpbbUserId,
+                'board_id' => $identity['board_id'],
                 'name' => $identity['name'],
                 'owner' => $ownerId,
                 'owner_stamp' => $flow['owner_stamp'],
@@ -145,8 +153,10 @@ class PhpbbAuth extends BaseController
         $pending = self::pendingLink($ownerId);
         $users = model(UserModel::class);
         $owner = $ownerId !== null ? $users->find($ownerId) : null;
+        $boards = model(PhpbbBoardModel::class);
         if ($pending === null || $owner === null || ($pending['owner_stamp'] ?? null) !== phpback_auth_stamp($owner)
-            || ! config(PhpbbSso::class)->isConfigured() || ! $users->hasPhpbbIdentityColumn()) {
+            || ! config(PhpbbSso::class)->isConfigured() || ! $users->hasPhpbbIdentityColumn()
+            || ! $boards->isAvailable() || ! $boards->matches($pending['board_id'] ?? '')) {
             session()->remove(self::LINK);
             return $this->failure($ownerId);
         }
@@ -200,7 +210,7 @@ class PhpbbAuth extends BaseController
         return $this->profileRedirect($id)->with('phpbbSsoMessage', 'message_phpbb_unlinked');
     }
 
-    /** @return array{phpbbUserId: int, name: string, owner: int, owner_stamp: string, expires: int}|null */
+    /** @return array{phpbbUserId: int, board_id: string, name: string, owner: int, owner_stamp: string, expires: int}|null */
     public static function pendingLink(?int $ownerId): ?array
     {
         $pending = session()->get(self::LINK);
@@ -209,7 +219,7 @@ class PhpbbAuth extends BaseController
             && $pending['owner'] === $ownerId && $pending['expires'] > time() ? $pending : null;
     }
 
-    /** @return array{user_id: int, name: string, email: string}|null */
+    /** @return array{user_id: int, board_id: string, name: string, email: string}|null */
     private function exchange(PhpbbSso $settings, string $code, string $verifier): ?array
     {
         try {
@@ -227,6 +237,7 @@ class PhpbbAuth extends BaseController
         }
 
         if (! is_array($body) || ! is_int($body['user_id'] ?? null) || $body['user_id'] <= 0
+            || ! is_string($body['board_id'] ?? null) || ! preg_match('/\A[a-f0-9]{32}\z/', $body['board_id'])
             || ! is_string($body['name'] ?? null) || ! is_string($body['email'] ?? null)) {
             return null;
         }
@@ -234,6 +245,7 @@ class PhpbbAuth extends BaseController
 
         return [
             'user_id' => $body['user_id'],
+            'board_id' => $body['board_id'],
             'name' => $name === '' ? 'phpBB ' . $body['user_id'] : mb_strcut($name, 0, 100),
             'email' => UserModel::normalizeEmail($body['email']),
         ];

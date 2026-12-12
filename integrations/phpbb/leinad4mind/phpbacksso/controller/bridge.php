@@ -145,6 +145,7 @@ class bridge implements EventSubscriberInterface
 
         return new JsonResponse([
             'user_id' => (int) $member['user_id'],
+            'board_id' => $settings['board_id'],
             'name' => html_entity_decode($member['username'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'email' => $member['user_email'],
         ], 200, self::HEADERS);
@@ -180,20 +181,22 @@ class bridge implements EventSubscriberInterface
         return $username === 'phpback' && hash_equals($secret, $password);
     }
 
-    /** @return array{callback: string, secret: string}|null */
+    /** @return array{callback: string, secret: string, board_id: string}|null */
     private function settings(): ?array
     {
         $callback = getenv('PHPBACK_SSO_CALLBACK_URL') ?: '';
         $secret = getenv('PHPBACK_SSO_CLIENT_SECRET') ?: '';
+        $board_id = (string) ($this->config['phpback_board_id'] ?? '');
         $parts = parse_url($callback);
         $schemes = getenv('PHPBACK_SSO_ALLOW_HTTP') === '1' ? ['https', 'http'] : ['https'];
         if (! is_array($parts) || empty($parts['host']) || ! in_array($parts['scheme'] ?? '', $schemes, true)
             || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts)) !== []
+            || ! preg_match('/\A[a-f0-9]{32}\z/', $board_id)
             || ! preg_match('/\A[a-f0-9]{64}\z/', $secret)) {
             return null;
         }
 
-        return compact('callback', 'secret');
+        return compact('callback', 'secret', 'board_id');
     }
 
     private function pending_login(): ?array
@@ -212,7 +215,7 @@ class bridge implements EventSubscriberInterface
 
     private function sign(string $payload, array $settings): string
     {
-        return hash_hmac('sha256', 'phpback-login|' . $settings['callback'] . '|' . $payload, $settings['secret']);
+        return hash_hmac('sha256', 'phpback-login|' . $settings['board_id'] . '|' . $settings['callback'] . '|' . $payload, $settings['secret']);
     }
 
     private function get(string $name): string

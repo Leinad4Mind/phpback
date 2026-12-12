@@ -177,6 +177,7 @@ return [
     'text_phpbb_confirm_link' => 'Link the forum account %s to this account?',
     'message_phpbb_linked' => 'Forum account linked.',
     'error_phpbb_login' => 'Could not sign in with the forum. Try again.',
+    'error_phpbb_board' => 'The forum installation could not be verified. Contact the site administrator.',
     'error_phpbb_existing_account' => 'Sign in to your existing PHPBack account, then link the forum account from your profile.',
     'error_phpbb_already_linked' => 'A forum account is already linked to one of these accounts.',
     'label_signed_in_as' => 'Signed in as',

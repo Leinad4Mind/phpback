@@ -9,6 +9,7 @@ class PhpbbSso extends BaseConfig
     public string $forumUrl = '';
     public string $exchangeUrl = '';
     public string $clientSecret = '';
+    public string $expectedBoardId = '';
     public bool $allowHttp = false;
 
     public function callbackUrl(): string
@@ -29,6 +30,7 @@ class PhpbbSso extends BaseConfig
     public function isConfigured(): bool
     {
         return preg_match('/\A[a-f0-9]{64}\z/', $this->clientSecret) === 1
+            && ($this->expectedBoardId === '' || preg_match('/\A[a-f0-9]{32}\z/', $this->expectedBoardId) === 1)
             && $this->validUrl($this->forumUrl)
             && $this->validUrl($this->tokenUrl())
             && $this->validUrl($this->callbackUrl());

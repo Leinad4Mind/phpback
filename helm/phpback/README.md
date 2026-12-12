@@ -55,6 +55,8 @@ phpbb:
 
 Set `phpbb.exchangeUrl` if the PHPBack pod uses a separate HTTPS endpoint for the code exchange. The default uses the public forum's `/app.php/phpback/exchange` route.
 
+When upgrading a deployment with existing forum links, set `phpbb.expectedBoardId` to the installation ID read from the original forum. [Upgrade instructions](../../integrations/phpbb/README.md)
+
 ```yaml
 imagePullSecrets:
   - name: dockerconfigjson
