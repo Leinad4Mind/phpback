@@ -131,6 +131,10 @@ class Admin extends BaseController
         $data['appearanceAvailable'] = model(AppearanceAssetModel::class)->isAvailable();
 
         $data['settings']    = $settings->all();
+        // A site key without its secret leaves registration and password recovery refusing everyone.
+        // Same test as the forms: any site key turns the captcha on.
+        $data['captchaIncomplete'] = (string) $settings->get('recaptchapublic') !== ''
+            && (string) $settings->get('recaptchaprivate') === '';
         $data['adminusers']  = model(UserModel::class)->getAdmins();
         $data['categories']  = model(CategoryModel::class)->getAllKeyed();
         $data['version']     = self::VERSION;

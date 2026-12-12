@@ -613,8 +613,11 @@ class Action extends BaseController
         $secret = (string) $settings->get('recaptchaprivate');
         $provider = (string) ($settings->get('captcha_provider') ?? 'recaptcha_v2');
         
+        // Only called when a site key is set: the captcha is on. Without its
+        // secret nothing can be verified, so refuse rather than wave through.
         if ($secret === '') {
-            return true;
+            log_message('error', 'Captcha: the site key is set but the secret key is empty; captcha-protected forms are refused until it is set.');
+            return false;
         }
 
         if ($provider === 'turnstile') {
@@ -636,7 +639,8 @@ class Action extends BaseController
         }
 
         if (! class_exists(\ReCaptcha\ReCaptcha::class)) {
-            return true;
+            log_message('error', 'Captcha: the google/recaptcha library is missing; captcha-protected forms are refused.');
+            return false;
         }
 
         $recaptcha = new \ReCaptcha\ReCaptcha($secret);

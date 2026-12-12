@@ -154,6 +154,27 @@ final class PasswordResetTest extends CIUnitTestCase
         $this->assertCount(1, $this->mails);
     }
 
+    public function testIncompleteCaptchaRefusesRatherThanWavesThrough(): void
+    {
+        $this->configureCaptcha('turnstile', '');
+        model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+
+        $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com'])
+            ->assertSessionHas('forgotError', 'error_recaptcha');
+        $this->withSession([])->post('action/register', [
+            'name' => 'Someone', 'email' => 'someone@example.com', 'password' => 'secret123', 'password2' => 'secret123',
+        ])->assertRedirectTo(site_url('register/recaptcha'));
+        $this->assertSame([], $this->mails);
+        $this->assertNull(model(UserModel::class)->findByEmail('someone@example.com'));
+
+        $adminId = (int) model(UserModel::class)->createUser('Admin', 'admin@example.com', 'secret123', 10, 3);
+        $admin   = ['isLoggedIn' => true, 'userid' => $adminId, 'username' => 'Admin', 'email' => 'admin@example.com', 'isadmin' => 3];
+        $this->withSession($admin)->get('admin/system')->assertSee('The captcha site key is set but its secret key is empty');
+
+        $this->configureCaptcha('turnstile');
+        $this->withSession($admin)->get('admin/system')->assertDontSee('The captcha site key is set but its secret key is empty');
+    }
+
     public function testCaptchaScriptsBindToTheirOwnForm(): void
     {
         $this->configureCaptcha('recaptcha_v3');
@@ -166,10 +187,10 @@ final class PasswordResetTest extends CIUnitTestCase
         }
     }
 
-    private function configureCaptcha(string $provider): void
+    private function configureCaptcha(string $provider, string $secret = 'secret-key'): void
     {
         $settings = model(SettingModel::class);
-        foreach (['recaptchapublic' => 'site-key', 'recaptchaprivate' => 'secret-key', 'captcha_provider' => $provider] as $name => $value) {
+        foreach (['recaptchapublic' => 'site-key', 'recaptchaprivate' => $secret, 'captcha_provider' => $provider] as $name => $value) {
             $row = $settings->where('name', $name)->first();
             $row === null ? $settings->insert(['name' => $name, 'value' => $value]) : $settings->updateValue((int) $row->id, $value);
         }

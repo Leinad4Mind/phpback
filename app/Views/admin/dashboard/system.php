@@ -21,6 +21,11 @@
 
 <!-- General Settings Tab -->
 <div id="general-panel" class="system-panel <?= $systemTab === 'general' ? 'block' : 'hidden' ?>">
+    <?php if (! empty($captchaIncomplete)): ?>
+        <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+            The captcha site key is set but its secret key is empty, so registration and password recovery are refused for everyone. Set the secret key, or clear the site key to turn the captcha off.
+        </p>
+    <?php endif; ?>
     <form role="form" method="post" action="<?= base_url('adminaction/editsettings') ?>" class="space-y-6">
         <?= csrf_field() ?>
 
