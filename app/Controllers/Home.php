@@ -298,7 +298,13 @@ class Home extends BaseController
             return redirect()->to('/');
         }
 
-        return $this->render('home/forgot_password', $this->defaultData());
+        $settings                 = model(SettingModel::class);
+        $data                     = $this->defaultData();
+        $data['recaptchapublic']  = (string) $settings->get('recaptchapublic');
+        $data['captcha_provider'] = (string) ($settings->get('captcha_provider') ?: 'recaptcha_v2');
+        $data['forgotError']      = session('forgotError');
+
+        return $this->render('home/forgot_password', $data);
     }
 
     public function resetPassword(string $token)

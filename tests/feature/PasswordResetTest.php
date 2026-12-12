@@ -4,12 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\PasswordResetModel;
 use App\Models\RememberTokenModel;
+use App\Models\SettingModel;
 use App\Models\UserModel;
 use CodeIgniter\Config\Services;
+use CodeIgniter\HTTP\Response;
+use CodeIgniter\HTTP\URI;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
+use Config\App;
 use Tests\Support\CapturesMail;
+use Tests\Support\QueuedMockCURLRequest;
 
 /**
  * @internal
@@ -34,6 +39,7 @@ final class PasswordResetTest extends CIUnitTestCase
     protected function tearDown(): void
     {
         Services::resetSingle('email');
+        Services::resetSingle('curlrequest');
         parent::tearDown();
     }
 
@@ -125,6 +131,55 @@ final class PasswordResetTest extends CIUnitTestCase
         }
 
         $this->assertCount(3, $this->mails);
+    }
+
+    public function testRecoveryRequiresTheConfiguredCaptcha(): void
+    {
+        $this->configureCaptcha('turnstile');
+        model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+
+        $page = $this->withSession([])->get('forgot-password');
+        $page->assertOK();
+        $this->assertStringContainsString('class="cf-turnstile" data-sitekey="site-key"', $page->getBody());
+
+        $this->answerCaptcha(false);
+        $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com', 'cf-turnstile-response' => 'bad'])
+            ->assertSessionHas('forgotError', 'error_recaptcha');
+        $this->assertSame([], $this->mails);
+        $this->withSession()->get('forgot-password')->assertSee('Invalid Recaptcha code');
+
+        $this->answerCaptcha(true);
+        $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com', 'cf-turnstile-response' => 'good'])
+            ->assertRedirectTo(site_url('login/resetsent'));
+        $this->assertCount(1, $this->mails);
+    }
+
+    public function testCaptchaScriptsBindToTheirOwnForm(): void
+    {
+        $this->configureCaptcha('recaptcha_v3');
+
+        foreach (['register', 'forgot-password'] as $page) {
+            $body = $this->withSession([])->get($page)->getBody();
+            $this->assertStringContainsString('api.js?render=site-key', $body, $page);
+            $this->assertStringContainsString("document.currentScript.closest('form')", $body, $page);
+            $this->assertStringNotContainsString("document.querySelector('form')", $body, $page);
+        }
+    }
+
+    private function configureCaptcha(string $provider): void
+    {
+        $settings = model(SettingModel::class);
+        foreach (['recaptchapublic' => 'site-key', 'recaptchaprivate' => 'secret-key', 'captcha_provider' => $provider] as $name => $value) {
+            $row = $settings->where('name', $name)->first();
+            $row === null ? $settings->insert(['name' => $name, 'value' => $value]) : $settings->updateValue((int) $row->id, $value);
+        }
+    }
+
+    private function answerCaptcha(bool $success): void
+    {
+        $mock = new QueuedMockCURLRequest(config(App::class), new URI(), new Response(config(App::class)));
+        $mock->setOutputs([json_encode(['success' => $success])]);
+        Services::injectMock('curlrequest', $mock);
     }
 
     private function requestLink(string $email): string

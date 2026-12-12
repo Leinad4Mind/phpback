@@ -222,6 +222,11 @@ class Action extends BaseController
             return redirect()->to('login/toomany');
         }
 
+        // Same captcha as registration, when one is configured.
+        if ((string) model(SettingModel::class)->get('recaptchapublic') !== '' && ! $this->verifyRecaptcha()) {
+            return redirect()->to('forgot-password')->with('forgotError', 'error_recaptcha');
+        }
+
         $resets = model(PasswordResetModel::class);
         $email  = trim((string) $this->request->getPost('email'));
         $user   = filter_var($email, FILTER_VALIDATE_EMAIL) ? model(UserModel::class)->findByEmail($email) : null;
