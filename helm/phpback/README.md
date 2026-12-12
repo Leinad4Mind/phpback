@@ -19,11 +19,11 @@ Each release publishes the chart to the GitHub Container Registry as an OCI arti
 | Chart | `oci://ghcr.io/leinad4mind/charts/phpback` |
 | Image | `ghcr.io/leinad4mind/phpback:v<version>` |
 
-The chart version matches the PHPBack release without the `v`. Chart `2.3.1` pins the multi-platform digest of image `v2.3.1`. Set `image.php.tag` explicitly to select a different image tag. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
+The chart version matches the PHPBack release without the `v`. Chart `2.3.2` pins the multi-platform digest of image `v2.3.2`. Set `image.php.tag` explicitly to select a different image tag. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
 
 ```sh
-helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.1
-helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.1
+helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.2
+helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.2
 ```
 
 If the packages are private, log in first with a GitHub token that has `read:packages`:
@@ -41,6 +41,34 @@ On a fresh site, generate a random token with
 to it through `installation.existingSecret`. The Secret key is
 `PHPBACK_SETUP_TOKEN`. Enter the token at `/install` to create the first
 administrator, then remove the setup Secret reference from the values.
+
+```yaml
+imagePullSecrets:
+  - name: dockerconfigjson
+ingress:
+  enabled: true
+  host: feedback.example.org
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-issuer
+  tls:
+    enabled: true
+    secretName: phpback-tls
+  # Addresses of the Ingress proxy as seen by the pod. Required with TLS at the
+  # Ingress: see "TLS terminated at the Ingress" below.
+  trustedProxyCIDRs:
+    - 10.42.5.0/28
+```
+
+Save these overrides as `values.yaml`. The base URL is derived from the Ingress unless you set `app.baseURL` explicitly. When it is HTTPS, the chart needs either `ingress.trustedProxyCIDRs` or TLS in the pod (`service.tls.existingSecret`) and refuses to install without one, because the pod would otherwise redirect every request to HTTPS in a loop. Install or upgrade straight from the registry:
+
+```sh
+helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
+  --version 2.3.2 --namespace uservoice --create-namespace \
+  --values values.yaml --wait --timeout 5m
+```
+
+The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.3.2.tgz`, instead of the `oci://` reference.
 
 ## HTTPS and private certificates
 
@@ -168,30 +196,6 @@ Set `phpbb.exchangeUrl` if the PHPBack pod uses a separate HTTPS endpoint for th
 
 When upgrading a deployment with existing forum links, set `phpbb.expectedBoardId` to the installation ID read from the original forum. [Upgrade instructions](../../integrations/phpbb/README.md)
 
-```yaml
-imagePullSecrets:
-  - name: dockerconfigjson
-ingress:
-  enabled: true
-  host: feedback.example.org
-  className: traefik
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-issuer
-  tls:
-    enabled: true
-    secretName: phpback-tls
-```
-
-Save these overrides as `values.yaml`. The base URL is derived from the Ingress unless you set `app.baseURL` explicitly. Install or upgrade straight from the registry:
-
-```sh
-helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
-  --version 2.3.1 --namespace uservoice --create-namespace \
-  --values values.yaml --wait --timeout 5m
-```
-
-The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.3.1.tgz`, instead of the `oci://` reference.
-
 ## Use as a dependency
 
 To deploy PHPBack as a subchart of your own chart, declare it in your `Chart.yaml`. The `repository` is the registry path without the chart name:
@@ -199,7 +203,7 @@ To deploy PHPBack as a subchart of your own chart, declare it in your `Chart.yam
 ```yaml
 dependencies:
   - name: phpback
-    version: 2.3.1
+    version: 2.3.2
     repository: oci://ghcr.io/leinad4mind/charts
 ```
 

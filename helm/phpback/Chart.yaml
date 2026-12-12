@@ -2,8 +2,8 @@ apiVersion: v2
 name: phpback
 description: Deploy PHPBack with PHP-FPM, Nginx and an existing MySQL or MariaDB database.
 type: application
-version: 2.3.1
-appVersion: "2.3.1"
+version: 2.3.2
+appVersion: "2.3.2"
 home: https://github.com/Leinad4Mind/phpback
 sources:
   - https://github.com/Leinad4Mind/phpback

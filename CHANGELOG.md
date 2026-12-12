@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.2] - 2026-12-12
+
+- **Helm behind an Ingress with TLS:** Pages no longer fail with "Attempted to send a secure cookie over a non-secure connection". Set `ingress.trustedProxyCIDRs` to the Ingress proxy addresses so Nginx passes the HTTPS scheme they forward on to PHP, or serve HTTPS in the pod from a TLS Secret (`service.tls.existingSecret`), for example one issued by cert-manager from an internal CA. The chart refuses an HTTPS URL without either, which would otherwise redirect in a loop.
+- **Private CAs:** `app.trustedCA` adds a CA bundle from a ConfigMap or Secret to the roots PHP trusts for outgoing HTTPS requests, such as the code exchange with a forum served under an internal certificate.
+- **Health checks:** The pod's probes use a dedicated `/healthz` endpoint.
+
 ## [v2.3.1] - 2026-12-12
 
 - **Database configuration:** Accept uppercase and numeric boolean database flags from container environments, including `DB_PCONNECT=TRUE` in existing Helm Secrets. The MySQLi connection now receives a boolean during startup migrations and seeding.
