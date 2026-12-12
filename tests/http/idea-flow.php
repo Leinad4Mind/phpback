@@ -85,6 +85,33 @@ function find(string $pattern, string $html, string $message): string
     return $matches[1];
 }
 
+function confirmLabMember(LabClient $client, string $email): void
+{
+    $prefix = getenv('PHPBACK_HTTP_DB_PREFIX') ?: '';
+    check(preg_match('/\A[a-zA-Z0-9_]*\z/', $prefix) === 1, 'Invalid lab table prefix.');
+    $db = new mysqli(
+        getenv('MARIADB_HOST') ?: 'db',
+        getenv('MARIADB_USER') ?: 'root',
+        getenv('MARIADB_PASS') ?: '',
+        'phpback',
+        (int) (getenv('MARIADB_PORT') ?: 3306)
+    );
+    $verification = $db->execute_query(
+        "SELECT v.selector FROM `{$prefix}email_verifications` v JOIN `{$prefix}users` u ON u.id = v.user_id WHERE u.email = ?",
+        [$email]
+    )->fetch_assoc();
+    check($verification !== null, 'Registration did not issue an email confirmation token.');
+
+    // Use a known validator for this disposable account so the HTTP test needs no mail server.
+    $validator = bin2hex(random_bytes(32));
+    $db->execute_query(
+        "UPDATE `{$prefix}email_verifications` SET hashed_validator = ? WHERE selector = ?",
+        [hash('sha256', $validator), $verification['selector']]
+    );
+    $client->get('/verify-email/' . $verification['selector'] . '-' . $validator, 302);
+    check(str_contains($client->get('/'), 'your email address is confirmed'), 'Email confirmation did not complete.');
+}
+
 try {
     $port = (int) (getenv('PHPBACK_HTTP_PORT') ?: 8080);
     $admin = new LabClient($port);
@@ -150,6 +177,7 @@ try {
     $user->get('/register');
     $user->post('/action/register', ['email' => $email, 'name' => 'Lab Member', 'password' => $password, 'password2' => $password]);
     check($user->redirectPath === '/login/register', 'Registration did not complete.');
+    confirmLabMember($user, $email);
     $user->get('/login');
     $user->post('/action/login', ['email' => $email, 'password' => $password]);
     $user->get('/');
@@ -214,9 +242,14 @@ try {
 
     $vote = json_decode($user->post('/action/vote', ['ideaid' => $ideaId, 'votes' => 3], true), true, flags: JSON_THROW_ON_ERROR);
     check($vote['success'] && $vote['totalVotes'] === 3 && $vote['userVoteId'] !== null, 'The vote did not increase the total.');
-    $user->get($ideaPath);
+    $user->post('/action/follow-idea/' . $ideaId, ['follow' => '1']);
+    $followingPage = $user->get($ideaPath);
+    check(str_contains($followingPage, 'Unfollow idea') && str_contains($followingPage, 'Your votes, 3'), 'The user did not follow the idea with their vote intact.');
     $unvote = json_decode($user->post('/action/unvote', ['id' => $vote['userVoteId']], true), true, flags: JSON_THROW_ON_ERROR);
     check($unvote['success'] && $unvote['totalVotes'] === 0, 'Withdrawing the vote did not restore the total.');
+    $user->post('/action/follow-idea/' . $ideaId, ['follow' => '0']);
+    $unfollowedPage = $user->get($ideaPath);
+    check(str_contains($unfollowedPage, 'Follow idea') && ! str_contains($unfollowedPage, 'Unfollow idea'), 'The user could not unfollow the idea.');
 
     $memberId = (int) find('~^/profile/([0-9]+)~', $memberProfile, 'The member profile is missing.');
     check(str_contains(html_entity_decode($admin->get('/profile/' . $memberId)), '"triggerText":"Delete account"'), 'The account deletion action is missing.');

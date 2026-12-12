@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { Eye } from '@lucide/vue'
-import { csrfState, initCsrf, postForm, type JsonResponse } from '@/lib/csrf'
+import { initCsrf, postForm, type JsonResponse } from '@/lib/csrf'
 
 const props = defineProps<{
   endpoint: string
@@ -73,7 +73,6 @@ async function show() {
   } catch {
     failed.value = true
   } finally {
-    csrf.value = csrfState().tokenHash
     busy.value = false
   }
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { csrfState, initCsrf, postForm, resetCsrf, updateCsrfHash } from '@/lib/csrf'
 
 function jsonResponse(body: unknown, ok = true, status = 200) {
@@ -14,6 +14,8 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
+afterEach(() => document.body.replaceChildren())
+
 describe('csrf store', () => {
   it('keeps the first token registered by an island', () => {
     initCsrf('csrf_token', 'hash-1')
@@ -25,6 +27,21 @@ describe('csrf store', () => {
     initCsrf('csrf_token', 'hash-1')
     updateCsrfHash('hash-2')
     expect(csrfState().tokenHash).toBe('hash-2')
+  })
+
+  it('updates existing native forms with the refreshed token', () => {
+    document.body.innerHTML = `
+      <form><input type="hidden" name="csrf_token" value="hash-1"></form>
+      <form><input type="hidden" name="csrf_token" value="hash-1"></form>
+      <input type="hidden" name="draft_revision" value="unchanged">
+    `
+    initCsrf('csrf_token', 'hash-1')
+    updateCsrfHash('hash-2')
+
+    for (const form of document.forms) {
+      expect(new FormData(form).get('csrf_token')).toBe('hash-2')
+    }
+    expect(document.querySelector<HTMLInputElement>('[name="draft_revision"]')?.value).toBe('unchanged')
   })
 
   it('ignores empty hash updates', () => {

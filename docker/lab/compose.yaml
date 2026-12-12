@@ -67,6 +67,7 @@ services:
       MARIADB_PORT: "3306"
       MARIADB_USER: root
       MARIADB_PASS: phpback_lab_root
+      PHPBACK_HTTP_DB_PREFIX: ${LAB_DB_PREFIX:-}
     volumes:
       - ../../app:/app/app:ro
       - ../../public:/app/public:ro

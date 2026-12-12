@@ -5,7 +5,7 @@ import { ref } from 'vue'
  *
  * CI4 is configured with Security::$regenerate = true, so each POST returns a
  * fresh hash. Keeping the hash in a module-level singleton (instead of one ref
- * per island) means that after any island posts, all the others keep working.
+ * per island) keeps other islands and native forms ready for the next POST.
  */
 const tokenName = ref('')
 const tokenHash = ref('')
@@ -17,7 +17,13 @@ export function initCsrf(name: string, hash: string): void {
 }
 
 export function updateCsrfHash(hash?: string): void {
-  if (hash) tokenHash.value = hash
+  if (!hash) return
+  tokenHash.value = hash
+  if (!tokenName.value) return
+
+  for (const field of document.getElementsByName(tokenName.value)) {
+    if (field instanceof HTMLInputElement && field.type === 'hidden') field.value = hash
+  }
 }
 
 /** Exposed for tests. */

@@ -12,7 +12,7 @@ afterEach(() => {
 it('previews the current form without uploading the attachment and refreshes the publish token', async () => {
   const form = document.createElement('form')
   form.innerHTML = `
-    <input name="csrf" value="before">
+    <input type="hidden" name="csrf" value="before">
     <input name="title" value="My draft title">
     <textarea name="description"><p>My description</p></textarea>
     <input name="attachment" type="file">
