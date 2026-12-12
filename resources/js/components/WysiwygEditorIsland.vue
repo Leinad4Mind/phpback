@@ -20,6 +20,7 @@ const props = defineProps<{
   initialContent?: string
   modelValue?: string
   placeholder?: string
+  labelledBy?: string
   minlength?: number
   maxlength?: number
   required?: boolean
@@ -31,7 +32,7 @@ const emit = defineEmits<{
 
 const content = ref(props.modelValue ?? props.initialContent ?? '')
 const field = ref<HTMLTextAreaElement>()
-watch(content, () => field.value?.dispatchEvent(new Event('input', { bubbles: true })), { flush: 'post' })
+const validationError = ref('')
 
 const editor = useEditor({
   content: content.value,
@@ -52,9 +53,28 @@ const editor = useEditor({
   editorProps: {
     attributes: {
       class: 'p-3 focus:outline-none min-h-[120px] prose prose-sm max-w-none',
+      role: 'textbox',
+      'aria-multiline': 'true',
+      ...(props.labelledBy ? { 'aria-labelledby': props.labelledBy } : {}),
+      ...(props.required ? { 'aria-required': 'true' } : {}),
     },
   },
 })
+
+function showValidationError(event: Event) {
+  const control = event.target as HTMLTextAreaElement
+  validationError.value = control.validationMessage
+  editor.value?.view.dom.setAttribute('aria-invalid', 'true')
+  editor.value?.view.dom.focus()
+}
+
+watch(content, () => {
+  field.value?.dispatchEvent(new Event('input', { bubbles: true }))
+  if (field.value?.validity.valid) {
+    validationError.value = ''
+    editor.value?.view.dom.removeAttribute('aria-invalid')
+  }
+}, { flush: 'post' })
 
 watch(() => props.initialContent, (newContent) => {
   if (editor.value && newContent !== editor.value.getHTML()) {
@@ -77,7 +97,7 @@ onBeforeUnmount(() => {
   <div class="flex flex-col border border-input rounded-md bg-background overflow-hidden ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
     
     <!-- Toolbar -->
-    <div v-if="editor" class="flex flex-wrap items-center gap-1 border-b border-input p-1 bg-muted/50">
+    <div v-if="editor" class="flex flex-wrap items-center gap-1 border-b border-input p-1 bg-muted/50 [&>button:focus-visible]:outline-2 [&>button:focus-visible]:outline-ring">
       <button 
         type="button" 
         @click="editor.chain().focus().toggleBold().run()" 
@@ -172,7 +192,9 @@ onBeforeUnmount(() => {
       :minlength="props.minlength"
       :maxlength="props.maxlength"
       class="hidden" 
+      @invalid.prevent="showValidationError"
       v-model="content"
     ></textarea>
   </div>
+  <p v-if="validationError" role="alert" class="mt-2 text-sm text-destructive">{{ validationError }}</p>
 </template>

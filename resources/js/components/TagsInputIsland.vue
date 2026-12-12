@@ -5,6 +5,7 @@ import { TagsInput, TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInpu
 const props = defineProps<{
   initialTags?: string
   inputName?: string
+  inputId?: string
   placeholder?: string
 }>()
 
@@ -30,7 +31,7 @@ watch(joinedTags, () => field.value?.dispatchEvent(new Event('input', { bubbles:
         <TagsInputItemDelete />
       </TagsInputItem>
 
-      <TagsInputInput :placeholder="props.placeholder || 'Add a tag...'" />
+      <TagsInputInput :id="props.inputId" :placeholder="props.placeholder || 'Add a tag...'" />
     </TagsInput>
   </div>
 </template>

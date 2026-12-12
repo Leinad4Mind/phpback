@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { csrfState, initCsrf } from '@/lib/csrf'
 
 const props = defineProps<{
   username: string
@@ -21,6 +22,8 @@ const props = defineProps<{
   buttonClass?: string
 }>()
 
+initCsrf(props.csrfTokenName, props.csrfHash)
+
 function logout() {
   const form = document.createElement('form')
   form.method = 'POST'
@@ -29,7 +32,7 @@ function logout() {
   const csrf = document.createElement('input')
   csrf.type = 'hidden'
   csrf.name = props.csrfTokenName
-  csrf.value = props.csrfHash
+  csrf.value = csrfState().tokenHash
   
   form.appendChild(csrf)
   document.body.appendChild(form)
@@ -60,7 +63,7 @@ function logout() {
         <a :href="props.adminUrl" class="cursor-pointer w-full">{{ props.labels.admin_panel }}</a>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem @click="logout" class="cursor-pointer text-destructive focus:bg-destructive focus:text-destructive-foreground">
+      <DropdownMenuItem @select="logout" class="cursor-pointer text-destructive focus:bg-destructive focus:text-destructive-foreground">
         {{ props.labels.logout }}
       </DropdownMenuItem>
     </DropdownMenuContent>

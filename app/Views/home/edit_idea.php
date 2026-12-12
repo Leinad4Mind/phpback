@@ -24,6 +24,7 @@
             <span id="edit-idea-description-label" class="text-sm font-medium"><?= esc($lang['label_description']) ?></span>
             <div data-vue-component="WysiwygEditorIsland" data-props="<?= esc(json_encode([
                 'name' => 'description',
+                'labelledBy' => 'edit-idea-description-label',
                 'initialContent' => $editDescription,
             ]), 'attr') ?>">
                 <textarea name="description" rows="6" aria-labelledby="edit-idea-description-label"

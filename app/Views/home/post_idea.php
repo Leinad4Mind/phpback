@@ -56,13 +56,13 @@
         <input type="hidden" name="draft_revision" value="<?= esc($POST['draft_revision'] ?? '', 'attr') ?>">
         
         <div class="space-y-2">
-            <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_idea_title']) ?></label>
-            <input type="text" name="title" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" value="<?= esc($POST['title'] ?? '', 'attr') ?>" minlength="9" maxlength="100" required>
+            <label for="idea-title" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_idea_title']) ?></label>
+            <input type="text" name="title" id="idea-title" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" value="<?= esc($POST['title'] ?? '', 'attr') ?>" minlength="9" maxlength="100" required>
         </div>
         
         <div class="space-y-2">
-            <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_category']) ?></label>
-            <select name="category" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
+            <label for="idea-category" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_category']) ?></label>
+            <select name="category" id="idea-category" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
                 <option value=""><?= esc($lang['text_select_category']) ?></option>
                 <?php foreach ($categories as $cat): ?>
                 <option value="<?= (int) $cat->id ?>" <?= ($POST['category'] ?? '') === (string) $cat->id ? 'selected="selected"' : '' ?>><?= esc($cat->name) ?></option>
@@ -71,9 +71,10 @@
         </div>
         
         <div class="space-y-2">
-            <label class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['label_description']) ?></label>
+            <span id="idea-description-label" class="text-sm font-medium leading-none"><?= esc($lang['label_description']) ?></span>
             <div data-vue-component="WysiwygEditorIsland" data-props="<?= esc(json_encode([
                 'name' => 'description',
+                'labelledBy' => 'idea-description-label',
                 'initialContent' => purify_html($POST['description'] ?? ''),
                 'placeholder' => $lang['text_write_idea'] ?? 'Write your idea description here...',
                 'minlength' => 20,
@@ -88,6 +89,7 @@
             </label>
             <div data-vue-component="TagsInputIsland" data-props="<?= esc(json_encode([
                 'inputName' => 'tags',
+                'inputId' => 'tags',
                 'placeholder' => $lang['text_add_tag'],
                 'initialTags' => $POST['tags'] ?? ''
             ]), 'attr') ?>"></div>

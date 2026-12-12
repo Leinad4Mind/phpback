@@ -73,15 +73,20 @@ describe('VoteButton', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const wrapper = mount(VoteButton, {
+      attachTo: document.body,
       props: { ...baseProps, initialUserVoteId: 42, initialUserVoteAmount: 2 },
     })
-    await wrapper.find('button.text-destructive').trigger('click')
+    const removeButton = wrapper.get<HTMLButtonElement>('button.text-destructive')
+    removeButton.element.focus()
+    await removeButton.trigger('click')
     await flushPromises()
 
     expect(fetchMock.mock.calls[0][0]).toBe('/action/unvote')
     expect((fetchMock.mock.calls[0][1].body as FormData).get('id')).toBe('42')
     expect(wrapper.text()).toContain('3')
     expect(wrapper.text()).toContain('Votar')
+    expect(document.activeElement).toBe(wrapper.findAll('button')[0].element)
+    wrapper.unmount()
   })
 
   it('shows a visible error message when the request fails', async () => {

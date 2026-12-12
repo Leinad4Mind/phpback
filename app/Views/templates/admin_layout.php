@@ -80,7 +80,7 @@ $navData = ['adminLinks' => $adminLinks, 'active' => $active];
                         ]
                     ]), 'attr') ?>"></div>
 
-                    <details class="group xl:hidden">
+                    <details class="group xl:hidden" data-keyboard-disclosure>
                         <summary class="flex size-10 cursor-pointer list-none items-center justify-center rounded-md text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
                             <span class="sr-only"><?= esc($adminLabel) ?></span>
                             <svg class="size-5 group-open:hidden" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24">

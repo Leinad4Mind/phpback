@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { initCsrf, postForm, type JsonResponse } from '@/lib/csrf'
 
 interface VoteResponse extends JsonResponse {
@@ -36,6 +36,8 @@ const userVoteId = ref<number | null>(props.initialUserVoteId)
 const userVoteAmount = ref(props.initialUserVoteAmount)
 const isLoading = ref(false)
 const errorMessage = ref('')
+const voteChoices = ref<HTMLElement>()
+const removeButton = ref<HTMLButtonElement>()
 
 function genericError(): string {
   return props.labels?.error || 'Something went wrong. Please try again.'
@@ -75,9 +77,12 @@ async function unvote() {
       id: userVoteId.value,
     })
     if (data.success) {
+      const returnFocus = document.activeElement === removeButton.value
       totalVotes.value = data.totalVotes
       userVoteId.value = null
       userVoteAmount.value = 0
+      await nextTick()
+      if (returnFocus) voteChoices.value?.querySelector('button')?.focus()
     } else {
       errorMessage.value = data.error || genericError()
     }
@@ -94,16 +99,17 @@ async function unvote() {
     <div class="text-3xl font-bold text-primary mb-1">{{ totalVotes.toLocaleString() }}</div>
     <div class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-4">{{ props.labels?.votes || 'Votes' }}</div>
 
-    <div class="flex w-full overflow-hidden rounded-md border shadow-sm transition-colors">
+    <div ref="voteChoices" class="flex w-full overflow-hidden rounded-md border shadow-sm transition-colors">
       <button
         v-for="amount in [1, 2, 3]"
         :key="amount"
+        type="button"
         @click="vote(amount)"
         :class="[
           userVoteAmount === amount ? 'bg-primary text-primary-foreground' : 'bg-background hover:bg-muted text-foreground',
           amount < 3 ? 'border-r' : '',
         ]"
-        class="flex-1 py-1.5 text-sm font-medium transition-colors cursor-pointer"
+        class="flex-1 py-1.5 text-sm font-medium transition-colors cursor-pointer focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
       >
         {{ amount }}
       </button>
@@ -112,8 +118,10 @@ async function unvote() {
     <div class="text-[10px] uppercase font-semibold mt-2 min-h-[16px]">
       <button
         v-if="userVoteAmount > 0"
+        ref="removeButton"
+        type="button"
         @click="unvote"
-        class="text-destructive hover:underline focus:outline-none focus:underline cursor-pointer"
+        class="rounded-sm text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current cursor-pointer"
       >
         {{ props.labels?.removeVote || 'Remove vote' }}
       </button>

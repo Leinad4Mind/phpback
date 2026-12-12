@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, useId } from 'vue'
 import { initCsrf, postForm, type JsonResponse } from '@/lib/csrf'
 import {
   AlertDialog,
@@ -62,6 +62,9 @@ const errorMessage = ref('')
 const showDeleteModal = ref(false)
 const showFlagModal = ref(false)
 const activeCommentId = ref<number | null>(null)
+const commentLabelId = useId()
+const commentsHeading = ref<HTMLHeadingElement>()
+let dialogTrigger: HTMLButtonElement | null = null
 
 function genericError(): string {
   return props.labels?.error || 'Something went wrong. Please try again.'
@@ -94,9 +97,16 @@ async function submitComment() {
   }
 }
 
-function promptDelete(id: number) {
+function promptDelete(id: number, event: MouseEvent) {
+  dialogTrigger = event.currentTarget as HTMLButtonElement
   activeCommentId.value = id
   showDeleteModal.value = true
+}
+
+function restoreDialogFocus(event: Event) {
+  event.preventDefault()
+  if (dialogTrigger?.isConnected) dialogTrigger.focus({ preventScroll: true })
+  else commentsHeading.value?.focus({ preventScroll: true })
 }
 
 async function confirmDelete() {
@@ -108,7 +118,10 @@ async function confirmDelete() {
   try {
     const data = await postForm<JsonResponse>(props.deleteUrl, { id })
     if (data.success) {
+      const returnFocus = document.activeElement === dialogTrigger
       comments.value = comments.value.filter(c => c.id !== id)
+      await nextTick()
+      if (returnFocus) commentsHeading.value?.focus({ preventScroll: true })
     } else {
       errorMessage.value = data.error || genericError()
     }
@@ -119,7 +132,8 @@ async function confirmDelete() {
   }
 }
 
-function promptFlag(id: number) {
+function promptFlag(id: number, event: MouseEvent) {
+  dialogTrigger = event.currentTarget as HTMLButtonElement
   activeCommentId.value = id
   showFlagModal.value = true
 }
@@ -154,7 +168,7 @@ function getInitial(name: string) {
 
 <template>
   <div class="sm:ml-32">
-    <h3 class="text-xl font-bold mb-6 flex items-center gap-2">
+    <h3 ref="commentsHeading" tabindex="-1" class="text-xl font-bold mb-6 flex items-center gap-2">
       <svg class="w-5 h-5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"></path>
       </svg>
@@ -164,10 +178,11 @@ function getInitial(name: string) {
     <div v-if="props.isLoggedIn" class="bg-card text-card-foreground border rounded-lg p-4 mb-8 shadow-sm">
       <form @submit.prevent="submitComment" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium mb-2">{{ props.labels?.leaveComment || 'Leave a comment' }}</label>
+          <span :id="commentLabelId" class="block text-sm font-medium mb-2">{{ props.labels?.leaveComment || 'Leave a comment' }}</span>
           <WysiwygEditorIsland
             v-model="newCommentContent"
             :placeholder="props.labels?.leaveComment || 'Leave a comment'"
+            :labelled-by="commentLabelId"
             :required="true"
           />
         </div>
@@ -197,14 +212,14 @@ function getInitial(name: string) {
             <div class="text-xs text-muted-foreground">{{ comment.date }}</div>
           </div>
 
-          <div class="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+          <div class="ml-auto opacity-0 focus-within:opacity-100 group-hover:opacity-100 transition-opacity">
             <template v-if="props.isAdmin">
-              <button type="button" @click="promptDelete(comment.id)" class="text-xs text-destructive hover:underline p-1 cursor-pointer">
+              <button type="button" @click="promptDelete(comment.id, $event)" class="text-xs text-destructive hover:underline p-1 cursor-pointer">
                 {{ props.labels?.delete || 'Delete' }}
               </button>
             </template>
             <template v-else-if="props.isLoggedIn">
-              <button type="button" @click="promptFlag(comment.id)" class="text-xs text-muted-foreground hover:text-destructive hover:underline p-1 flex items-center gap-1 cursor-pointer">
+              <button type="button" @click="promptFlag(comment.id, $event)" class="text-xs text-muted-foreground hover:text-destructive hover:underline p-1 flex items-center gap-1 cursor-pointer">
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path>
                 </svg>
@@ -226,7 +241,7 @@ function getInitial(name: string) {
 
     <!-- Modals -->
     <AlertDialog :open="showDeleteModal" @update:open="showDeleteModal = $event">
-      <AlertDialogContent>
+      <AlertDialogContent @close-auto-focus="restoreDialogFocus">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete Comment</AlertDialogTitle>
           <AlertDialogDescription>{{ props.labels?.sureDelete || 'Are you sure you want to delete this comment? This action cannot be undone.' }}</AlertDialogDescription>
@@ -239,7 +254,7 @@ function getInitial(name: string) {
     </AlertDialog>
 
     <AlertDialog :open="showFlagModal" @update:open="showFlagModal = $event">
-      <AlertDialogContent>
+      <AlertDialogContent @close-auto-focus="restoreDialogFocus">
         <AlertDialogHeader>
           <AlertDialogTitle>Flag Comment</AlertDialogTitle>
           <AlertDialogDescription>{{ props.labels?.sureFlag || 'Flag this comment as inappropriate?' }}</AlertDialogDescription>

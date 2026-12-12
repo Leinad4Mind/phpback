@@ -124,14 +124,17 @@ describe('CommentSection', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
-    const wrapper = mount(CommentSection, { props: { ...makeProps(), isAdmin: true } })
-    await wrapper.findAll('button').find(b => b.text() === 'Eliminar')!.trigger('click')
+    const wrapper = mount(CommentSection, { attachTo: document.body, props: { ...makeProps(), isAdmin: true } })
+    const trigger = wrapper.findAll('button').find(b => b.text() === 'Eliminar')!
+    trigger.element.focus()
+    await trigger.trigger('click')
     await flushPromises()
 
     findPortalButton('Cancel').click()
     await flushPromises()
 
     expect(fetchMock).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element))
     wrapper.unmount()
   })
 

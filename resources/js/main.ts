@@ -53,4 +53,12 @@ export function mountIslands(root: ParentNode = document): void {
 document.addEventListener('DOMContentLoaded', () => {
     initIdeaDraft();
     mountIslands();
+    document.querySelectorAll<HTMLDetailsElement>('[data-keyboard-disclosure]').forEach(disclosure => {
+        disclosure.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !disclosure.open) return;
+            event.preventDefault();
+            disclosure.open = false;
+            disclosure.querySelector('summary')?.focus();
+        });
+    });
 });
