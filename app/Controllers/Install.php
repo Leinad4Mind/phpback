@@ -22,6 +22,25 @@ use Throwable;
  */
 class Install extends BaseController
 {
+    /**
+     * Written once the site has an administrator. While it exists the
+     * installer never offers to configure or install from scratch, even when
+     * the database is down or empty; deleting it allows a reinstall.
+     */
+    public const LOCK_FILE = WRITEPATH . 'installed.lock';
+
+    public static function isLocked(): bool
+    {
+        return is_file(self::LOCK_FILE);
+    }
+
+    public static function lock(): void
+    {
+        if (! self::isLocked()) {
+            @file_put_contents(self::LOCK_FILE, date('c') . "\n", LOCK_EX);
+        }
+    }
+
     public function index()
     {
         $state = $this->detectState();
@@ -48,6 +67,9 @@ class Install extends BaseController
             return redirect()->to('install')->with('message', 'DB configuration saved. Verifying connection…');
         }
 
+        if ($state['state'] === 'locked') {
+            return redirect()->to('install');
+        }
         if ($state['state'] === 'noconfig') {
             return redirect()->to('install')->with('error', 'Cannot connect to the database. Check your configuration.');
         }
@@ -64,7 +86,9 @@ class Install extends BaseController
         try {
             service('migrations')->latest();
         } catch (Throwable $e) {
-            return redirect()->to('install')->with('error', 'Migration failed: ' . $e->getMessage());
+            log_message('error', 'Installer: migration failed: {message}', ['message' => $e->getMessage()]);
+
+            return redirect()->to('install')->with('error', 'The database upgrade failed. The details are in the error log (writable/logs).');
         }
 
         // Idempotent seed of default settings + roles/permissions.
@@ -102,6 +126,10 @@ class Install extends BaseController
             }
         }
 
+        if (model(UserModel::class)->getAdmins() !== []) {
+            self::lock();
+        }
+
         return redirect()->to('install')->with('message', 'Success! PHPBack is installed and up to date.');
     }
 
@@ -115,12 +143,25 @@ class Install extends BaseController
             $db->initialize();
             $db->query('SELECT 1');
         } catch (Throwable $e) {
+            if (self::isLocked()) {
+                log_message('error', 'Installer: the database is unreachable: {message}', ['message' => $e->getMessage()]);
+
+                return ['state' => 'locked', 'pending' => 0];
+            }
+
             return ['state' => 'noconfig', 'connectError' => $e->getMessage(), 'pending' => 0];
         }
 
         $hasUsers = $db->tableExists('users');
         $pending  = $this->pendingMigrations($db);
         $hasAdmin = $hasUsers && model(UserModel::class)->getAdmins() !== [];
+
+        if ($hasAdmin) {
+            self::lock();
+        } elseif (self::isLocked()) {
+            // Installed before, yet no administrator here: the wrong or an emptied database.
+            return ['state' => 'locked', 'pending' => 0];
+        }
 
         // No tables yet, or tables exist but no administrator (e.g. someone ran
         // `spark migrate` by hand): treat as a fresh install so the admin can be

@@ -21,6 +21,25 @@ final class InstallTest extends CIUnitTestCase
     protected $refresh   = true;
     protected $namespace = 'App';
 
+    /** The project's own installer lock, put back after each test. */
+    private ?string $savedLock = null;
+
+    protected function setUp(): void
+    {
+        $this->savedLock = is_file(Install::LOCK_FILE) ? file_get_contents(Install::LOCK_FILE) : null;
+        @unlink(Install::LOCK_FILE);
+        parent::setUp();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        @unlink(Install::LOCK_FILE);
+        if ($this->savedLock !== null) {
+            file_put_contents(Install::LOCK_FILE, $this->savedLock);
+        }
+    }
+
     public function testInstallerPageLoads(): void
     {
         $this->get('install')->assertOK();
@@ -48,6 +67,65 @@ final class InstallTest extends CIUnitTestCase
         // Seeded settings + applied title
         $this->assertSame('My Feedback', model(SettingModel::class)->get('title'));
         $this->assertNotFalse(model(SettingModel::class)->get('maxvotes'));
+    }
+
+    public function testInstallingLocksTheInstaller(): void
+    {
+        $this->assertFileDoesNotExist(Install::LOCK_FILE);
+        $this->post('install/run', [
+            'action' => 'install', 'site_title' => 'Site', 'admin_name' => 'Boss',
+            'admin_email' => 'boss@example.com', 'admin_password' => 'secret123',
+        ]);
+        $this->assertFileExists(Install::LOCK_FILE);
+    }
+
+    public function testLockedInstallerNeverReconfiguresOrReinstalls(): void
+    {
+        Install::lock();
+
+        // An installed site whose database is empty (or not the right one).
+        $this->get('install')->assertSee('PHPBack is already installed here');
+        $this->assertEnvUnchanged(function (): void {
+            $this->post('install/run', $this->dbConfig())->assertSessionHas('error');
+        });
+        $this->post('install/run', [
+            'action' => 'install', 'admin_name' => 'Intruder', 'admin_email' => 'intruder@example.com', 'admin_password' => 'secret123',
+        ]);
+        $this->assertSame([], model(UserModel::class)->getAdmins());
+    }
+
+    public function testLockedInstallerHidesDatabaseErrorsWhileTheDatabaseIsDown(): void
+    {
+        Install::lock();
+
+        $down = \Config\Database::connect([
+            'DSN' => '', 'hostname' => '', 'username' => '', 'password' => '', 'DBDriver' => 'SQLite3',
+            'database' => '/nonexistent-dir/phpback-down.db', 'DBPrefix' => '', 'DBDebug' => true,
+        ], false);
+        $instances = new \ReflectionProperty(\CodeIgniter\Database\Config::class, 'instances');
+        $saved     = $instances->getValue();
+        $instances->setValue(null, ['tests' => $down] + $saved);
+
+        try {
+            $reachable = true;
+            try {
+                \Config\Database::connect()->initialize();
+            } catch (\Throwable) {
+                $reachable = false;
+            }
+            $this->assertFalse($reachable, 'the installer must see an unreachable database');
+
+            $page = $this->withSession([])->get('install');
+            $this->assertEnvUnchanged(function (): void {
+                $this->withSession([])->post('install/run', $this->dbConfig())->assertSessionHas('error');
+            });
+        } finally {
+            $instances->setValue(null, $saved);
+        }
+
+        $page->assertSee('PHPBack is already installed here, but its database is unavailable');
+        $page->assertDontSee('Enter your database connection details');
+        $this->assertStringNotContainsString('phpback-down.db', $page->getBody());
     }
 
     public function testInstalledSiteRefusesDatabaseConfigChanges(): void
