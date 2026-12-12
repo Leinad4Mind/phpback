@@ -70,7 +70,23 @@ GitHub's automatically generated `Source code (zip)` and
 
 ## Kubernetes
 
-For Kubernetes, use the [PHPBack Helm chart](helm/phpback/README.md) with the matching release image and an existing database Secret.
+For Kubernetes, use the [PHPBack Helm chart](helm/phpback/README.md) with the matching release image and an existing database Secret. Each release publishes the chart to GHCR as an OCI artifact:
+
+```sh
+helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
+  --version 2.2.0 --namespace uservoice --create-namespace --values values.yaml
+```
+
+To use it as a dependency of another chart, add it to that chart's `Chart.yaml` and run `helm dependency update`:
+
+```yaml
+dependencies:
+  - name: phpback
+    version: 2.2.0
+    repository: oci://ghcr.io/leinad4mind/charts
+```
+
+The [chart guide](helm/phpback/README.md) covers the values, private registry login and upgrades from an existing Uservoice deployment.
 
 ## Local Docker lab
 

@@ -10,6 +10,28 @@ The chart runs migrations and seeds missing defaults before enabling traffic. Fo
 
 The chart persists `writable/`, including uploads, cache, logs, debug toolbar files and sessions. The default claim is `<release>-writable` and uses the cluster's default storage class. Set `persistence.storageClass` to select another class or `persistence.existingClaim` to mount a claim you already manage. Use `persistence.subPath` if `writable/` is a subdirectory on that claim. The generated PVC is retained when the chart is uninstalled.
 
+## Chart registry
+
+Each release publishes the chart to the GitHub Container Registry as an OCI artifact, next to the release image:
+
+| Package | Reference |
+|---|---|
+| Chart | `oci://ghcr.io/leinad4mind/charts/phpback` |
+| Image | `ghcr.io/leinad4mind/phpback:v<version>` |
+
+The chart version matches the PHPBack release without the `v`; chart `2.2.0` deploys image `v2.2.0` unless you set `image.php.tag`. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
+
+```sh
+helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.2.0
+helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.2.0
+```
+
+If the packages are private, log in first with a GitHub token that has `read:packages`:
+
+```sh
+echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username <github-user> --password-stdin
+```
+
 ## Install
 
 Create the Secret in the target namespace or reuse the one supplied by your secret manager. Set `database.existingSecret` if it has another name. For a private GHCR image, set `imagePullSecrets` to the name of a registry Secret with access to the package.
@@ -28,12 +50,45 @@ ingress:
     secretName: phpback-tls
 ```
 
-Save these overrides as `values.yaml`. The base URL is derived from the Ingress unless you set `app.baseURL` explicitly. The install command also accepts the chart's release asset URL.
+Save these overrides as `values.yaml`. The base URL is derived from the Ingress unless you set `app.baseURL` explicitly. Install or upgrade straight from the registry:
 
 ```sh
-helm upgrade --install uservoice ./phpback-2.2.0.tgz \
-  --namespace uservoice --values values.yaml --wait --timeout 5m
+helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
+  --version 2.2.0 --namespace uservoice --create-namespace \
+  --values values.yaml --wait --timeout 5m
 ```
+
+The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.2.0.tgz`, instead of the `oci://` reference.
+
+## Use as a dependency
+
+To deploy PHPBack as a subchart of your own chart, declare it in your `Chart.yaml`. The `repository` is the registry path without the chart name:
+
+```yaml
+dependencies:
+  - name: phpback
+    version: 2.2.0
+    repository: oci://ghcr.io/leinad4mind/charts
+```
+
+Then download it into `charts/` and keep the generated `Chart.lock` with your chart:
+
+```sh
+helm dependency update ./my-chart
+```
+
+Put the PHPBack overrides under the `phpback:` key of your chart's `values.yaml`:
+
+```yaml
+phpback:
+  database:
+    existingSecret: uservoice-secrets
+  ingress:
+    enabled: true
+    host: feedback.example.org
+```
+
+To follow patch releases automatically, use a range such as `version: ~2.2.0` and run `helm dependency update` again to pick up a new one. Argo CD and Flux read the same OCI reference: point the source at `ghcr.io/leinad4mind/charts` with OCI enabled and use chart `phpback`.
 
 For a local check with Ingress disabled, set `app.baseURL` to `http://localhost:8080/` and use `kubectl -n uservoice port-forward service/uservoice 8080:80`.
 
@@ -42,3 +97,9 @@ For a local check with Ingress disabled, set `app.baseURL` to `http://localhost:
 The chart accepts the original Secret keys and keeps the original Service, Ingress and Deployment naming when the Helm release is named `uservoice`. The upstream chart also manages site-specific ExternalSecrets and backup resources. If you already manage those resources in the same Helm release, keep them in the parent chart and use this package as its application subchart. This keeps those resources under their original Helm ownership. When using the subchart, put the application overrides under `phpback:`.
 
 If the old pod kept uploads in an `emptyDir`, copy that content to the new writable claim before replacing the pod. Use the same database and table prefix when upgrading.
+
+## Publishing (maintainers)
+
+The `Distribution packages` workflow publishes the chart whenever it builds a release: when a `v*` tag is pushed or a GitHub release is published. It packages the chart with the tag's version, pushes it to `oci://ghcr.io/leinad4mind/charts` and only then publishes the GitHub release. A version that is already in the registry is never replaced.
+
+To publish the chart for a release made before this step existed, run the workflow from the Actions tab with **Run workflow** and the tag, for example `v2.2.0`. It reuses the existing image and packages the chart from that tag. The first time, check the visibility of the new `charts/phpback` package in the repository's Packages settings; make it public if the chart should install without logging in.

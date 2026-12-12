@@ -169,9 +169,47 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ needs.target.outputs.tag }}
 
+  # Publish the chart as an OCI artifact, so `helm install oci://…` and chart
+  # dependencies can use it: ghcr.io/<owner>/charts/phpback:<version>.
+  chart:
+    if: needs.target.outputs.tag != ''
+    needs: [target, helm, image]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.target.outputs.tag }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: phpback-helm
+      - name: Push the chart to GHCR
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          registry="oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+          # A published version is never replaced: a re-run keeps the chart already there.
+          if helm show chart "$registry/phpback" --version "$version" > /dev/null 2>&1; then
+            echo "phpback $version is already published in $registry"
+          else
+            helm push "phpback-$version.tgz" "$registry"
+          fi
+          helm show chart "$registry/phpback" --version "$version"
+          {
+            echo "### Helm chart"
+            echo
+            echo "\`helm upgrade --install phpback $registry/phpback --version $version\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   publish:
     if: needs.target.outputs.tag != ''
-    needs: [target, package, helm, image]
+    needs: [target, package, helm, image, chart]
     runs-on: ubuntu-latest
     permissions:
       contents: write
