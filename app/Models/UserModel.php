@@ -19,9 +19,52 @@ class UserModel extends Model
         return $this->find($id);
     }
 
+    /**
+     * Addresses are stored and looked up in lower case, so the same mailbox
+     * cannot hold two accounts on case-sensitive databases (SQLite, PostgreSQL).
+     */
+    public static function normalizeEmail(string $email): string
+    {
+        return mb_strtolower(trim($email));
+    }
+
+    /**
+     * The account with this address. Addresses left in mixed case (before the
+     * upgrade, or in a group of case duplicates) are matched case-insensitively,
+     * the oldest such account first.
+     */
     public function findByEmail(string $email): ?object
     {
-        return $this->where('email', $email)->first();
+        $email = self::normalizeEmail($email);
+
+        return $this->where('email', $email)->first()
+            ?? $this->where('LOWER(email) = ' . $this->db->escape($email), null, false)->orderBy('id', 'ASC')->first();
+    }
+
+    /**
+     * Groups of accounts whose addresses differ only in letter case, left
+     * from before addresses were normalised; an administrator resolves them.
+     *
+     * @return array<string, list<object>> lower-case address => accounts
+     */
+    public function caseDuplicateEmails(): array
+    {
+        $table     = $this->db->prefixTable($this->table);
+        $addresses = array_column(
+            $this->db->query("SELECT LOWER(email) AS address FROM {$table} GROUP BY LOWER(email) HAVING COUNT(*) > 1")->getResultArray(),
+            'address'
+        );
+        if ($addresses === []) {
+            return [];
+        }
+
+        $groups = [];
+        $rows   = $this->db->query("SELECT id, name, email FROM {$table} WHERE LOWER(email) IN ? ORDER BY id", [$addresses])->getResult();
+        foreach ($rows as $user) {
+            $groups[strtolower((string) $user->email)][] = $user;
+        }
+
+        return $groups;
     }
 
     public function findByGoogleId(string $googleId): ?object
@@ -66,7 +109,7 @@ class UserModel extends Model
 
         $this->insert([
             'name'    => $name,
-            'email'   => $email,
+            'email'   => self::normalizeEmail($email),
             'pass'    => password_hash($password, PASSWORD_DEFAULT),
             'votes'   => $votes,
             'isadmin' => $isadmin,

@@ -114,6 +114,7 @@ class Admin extends BaseController
 
         $data['users']  = $users->listActive('id', 200);
         $data['banned'] = $users->listBanned(100);
+        $data['emailDuplicates'] = $users->caseDuplicateEmails();
         if ($idban > 0) {
             $data['idban'] = $idban;
         }

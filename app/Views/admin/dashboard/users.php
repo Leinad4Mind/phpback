@@ -20,6 +20,23 @@
     </p>
 <?php endif; ?>
 
+<?php if (! empty($emailDuplicates)): ?>
+    <div role="alert" class="mb-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+        <p class="font-medium">Some addresses belong to more than one account, differing only in letter case.</p>
+        <p class="mt-1">Signing in or recovering a password with such an address reaches only one of them (the lower-case one, otherwise the oldest). Keep the right account and delete the others, or ask their owner which to keep.</p>
+        <ul class="mt-3 space-y-1">
+            <?php foreach ($emailDuplicates as $address => $accounts): ?>
+                <li>
+                    <span class="font-medium"><?= esc($address) ?>:</span>
+                    <?php foreach ($accounts as $i => $account): ?>
+                        <a href="<?= esc(base_url('profile/' . $account->id), 'attr') ?>" class="underline hover:no-underline">#<?= (int) $account->id ?> <?= esc($account->name) ?> (<?= esc($account->email) ?>)</a><?= $i < count($accounts) - 1 ? ', ' : '' ?>
+                    <?php endforeach; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+<?php endif; ?>
+
 <div data-vue-component="TabNav" data-props="<?= esc(json_encode([
     'tabs' => [
         ['id' => 'new-users', 'label' => $lang['label_active_users'] ?? 'Active Users'],
