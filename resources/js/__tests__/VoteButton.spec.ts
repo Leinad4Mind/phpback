@@ -19,6 +19,10 @@ const baseProps = {
   labels: {
     votes: 'Votos',
     vote: 'Votar',
+    totalVotes: 'Total de votos, %s',
+    yourVotes: 'Votos atribuídos por si, %s',
+    castOneVote: 'Atribuir 1 voto',
+    castVotes: 'Atribuir %s votos',
     removeVote: 'Remover voto',
     error: 'Algo correu mal.',
   },
@@ -35,6 +39,11 @@ describe('VoteButton', () => {
     expect(wrapper.text()).toContain('5')
     expect(wrapper.text()).toContain('Votos')
     expect(wrapper.text()).toContain('Votar')
+    expect(wrapper.get('[role="status"]').text()).toContain('Total de votos, 5. Votos atribuídos por si, 0.')
+    expect(wrapper.get('[role="group"]').attributes('aria-describedby')).toBe('idea-vote-summary-7')
+    expect(wrapper.findAll('button').map(button => button.attributes('aria-label'))).toEqual([
+      'Atribuir 1 voto', 'Atribuir 2 votos', 'Atribuir 3 votos',
+    ])
     for (const button of wrapper.findAll('button')) {
       expect(button.classes()).toContain('cursor-pointer')
     }
@@ -56,6 +65,8 @@ describe('VoteButton', () => {
 
     expect(wrapper.text()).toContain('7')
     expect(wrapper.text()).toContain('Remover voto')
+    expect(wrapper.findAll('button').slice(0, 3).map(button => button.attributes('aria-pressed'))).toEqual(['false', 'true', 'false'])
+    expect(wrapper.get('[role="status"]').text()).toContain('Total de votos, 7. Votos atribuídos por si, 2.')
     expect(csrfState().tokenHash).toBe('hash-2')
 
     const body = fetchMock.mock.calls[0][1].body as FormData
@@ -85,6 +96,7 @@ describe('VoteButton', () => {
     expect((fetchMock.mock.calls[0][1].body as FormData).get('id')).toBe('42')
     expect(wrapper.text()).toContain('3')
     expect(wrapper.text()).toContain('Votar')
+    expect(wrapper.get('[role="status"]').text()).toContain('Total de votos, 3. Votos atribuídos por si, 0.')
     expect(document.activeElement).toBe(wrapper.findAll('button')[0].element)
     wrapper.unmount()
   })

@@ -24,6 +24,10 @@ const props = defineProps<{
   labels?: {
     votes?: string
     vote?: string
+    totalVotes?: string
+    yourVotes?: string
+    castOneVote?: string
+    castVotes?: string
     removeVote?: string
     error?: string
   }
@@ -38,6 +42,16 @@ const isLoading = ref(false)
 const errorMessage = ref('')
 const voteChoices = ref<HTMLElement>()
 const removeButton = ref<HTMLButtonElement>()
+const summaryId = `idea-vote-summary-${props.ideaId}`
+
+function formatVotes(label: string, count: number) {
+  return label.replace('%s', count.toLocaleString())
+}
+
+function voteLabel(amount: number) {
+  if (amount === 1) return props.labels?.castOneVote ?? 'Cast 1 vote'
+  return formatVotes(props.labels?.castVotes ?? 'Cast %s votes', amount)
+}
 
 function genericError(): string {
   return props.labels?.error || 'Something went wrong. Please try again.'
@@ -96,14 +110,21 @@ async function unvote() {
 
 <template>
   <div class="flex flex-col items-center sm:w-24 shrink-0 bg-muted/30 rounded-lg p-4 border border-dashed transition-opacity" :class="{'opacity-50 pointer-events-none': isLoading}">
-    <div class="text-3xl font-bold text-primary mb-1">{{ totalVotes.toLocaleString() }}</div>
-    <div class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-4">{{ props.labels?.votes || 'Votes' }}</div>
+    <p :id="summaryId" role="status" aria-atomic="true" class="sr-only">
+      {{ formatVotes(props.labels?.totalVotes ?? 'Total votes, %s', totalVotes) }}.
+      {{ formatVotes(props.labels?.yourVotes ?? 'Your votes, %s', userVoteAmount) }}.
+    </p>
+    <div aria-hidden="true" class="text-3xl font-bold text-primary mb-1">{{ totalVotes.toLocaleString() }}</div>
+    <div aria-hidden="true" class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-4">{{ props.labels?.votes || 'Votes' }}</div>
 
-    <div ref="voteChoices" class="flex w-full overflow-hidden rounded-md border shadow-sm transition-colors">
+    <div ref="voteChoices" role="group" :aria-label="props.labels?.vote || 'Vote'" :aria-describedby="summaryId" class="flex w-full overflow-hidden rounded-md border shadow-sm transition-colors">
       <button
         v-for="amount in [1, 2, 3]"
         :key="amount"
         type="button"
+        :aria-label="voteLabel(amount)"
+        :aria-pressed="userVoteAmount === amount"
+        :aria-disabled="isLoading || undefined"
         @click="vote(amount)"
         :class="[
           userVoteAmount === amount ? 'bg-primary text-primary-foreground' : 'bg-background hover:bg-muted text-foreground',
@@ -120,6 +141,7 @@ async function unvote() {
         v-if="userVoteAmount > 0"
         ref="removeButton"
         type="button"
+        :aria-disabled="isLoading || undefined"
         @click="unvote"
         class="rounded-sm text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current cursor-pointer"
       >

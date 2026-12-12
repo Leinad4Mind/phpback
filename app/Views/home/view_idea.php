@@ -3,6 +3,12 @@
 <?php
     // Ideas left behind by a deleted category on older versions have none.
     $ideaCategory = $categories[$idea->categoryid] ?? null;
+    $formattedVotes = number_format((int) $idea->votes);
+    $userVoteAmount = (int) ($userVote->number ?? 0);
+    $voteSummary = sprintf($lang['label_vote_total'], $formattedVotes) . '.';
+    if (is_logged_in()) {
+        $voteSummary .= ' ' . sprintf($lang['label_vote_mine'], number_format($userVoteAmount)) . '.';
+    }
 ?>
 
 <!-- Breadcrumbs -->
@@ -48,7 +54,7 @@
             'ideaId' => (int) $idea->id,
             'initialTotalVotes' => (int) $idea->votes,
             'initialUserVoteId' => $userVote ? (int) $userVote->id : null,
-            'initialUserVoteAmount' => $userVote ? (int) $userVote->number : 0,
+            'initialUserVoteAmount' => $userVoteAmount,
             'csrfTokenName' => csrf_token(),
             'initialCsrfHash' => csrf_hash(),
             'voteUrl' => base_url('action/vote'),
@@ -56,20 +62,26 @@
             'labels' => [
                 'votes' => $lang['label_votes'],
                 'vote' => $lang['label_vote'],
+                'totalVotes' => $lang['label_vote_total'],
+                'yourVotes' => $lang['label_vote_mine'],
+                'castOneVote' => $lang['label_cast_one_vote'],
+                'castVotes' => $lang['label_cast_votes'],
                 'removeVote' => $lang['label_remove_vote'],
                 'error' => $lang['error_request_failed'],
             ]
         ]), 'attr') ?>">
             <!-- Static fallback shown until the island mounts -->
             <div class="flex flex-col items-center sm:w-24 shrink-0 bg-muted/30 rounded-lg p-4 border border-dashed">
-                <div class="text-3xl font-bold text-primary mb-1"><?= esc(number_format((int) $idea->votes)) ?></div>
-                <div class="text-xs uppercase tracking-wider text-muted-foreground font-semibold"><?= esc($lang['label_votes']) ?></div>
+                <p class="sr-only"><?= esc($voteSummary) ?></p>
+                <div aria-hidden="true" class="text-3xl font-bold text-primary mb-1"><?= esc($formattedVotes) ?></div>
+                <div aria-hidden="true" class="text-xs uppercase tracking-wider text-muted-foreground font-semibold"><?= esc($lang['label_votes']) ?></div>
             </div>
         </div>
         <?php else: ?>
         <div class="flex flex-col items-center sm:w-24 shrink-0 bg-muted/30 rounded-lg p-4 border border-dashed">
-            <div class="text-3xl font-bold text-primary mb-1"><?= esc(number_format((int) $idea->votes)) ?></div>
-            <div class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-4"><?= esc($lang['label_votes']) ?></div>
+            <p class="sr-only"><?= esc($voteSummary) ?></p>
+            <div aria-hidden="true" class="text-3xl font-bold text-primary mb-1"><?= esc($formattedVotes) ?></div>
+            <div aria-hidden="true" class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-4"><?= esc($lang['label_votes']) ?></div>
             <?php if (! is_logged_in()): ?>
             <div class="flex flex-col items-center w-full">
                 <a href="<?= base_url('login') ?>" class="text-[10px] uppercase font-semibold text-primary hover:underline"><?= esc($lang['text_login_to_vote']) ?></a>
