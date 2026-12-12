@@ -23,7 +23,7 @@ class Admin extends BaseController
             return redirect()->to('admin/dashboard');
         }
 
-        $data          = ['lang' => $this->langArray(), 'title' => (string) model(SettingModel::class)->get('title')];
+        $data          = $this->defaultData();
         $data['error'] = $error !== '' ? $error : (session('error') ?? '');
 
         return view('admin/login', $data);
