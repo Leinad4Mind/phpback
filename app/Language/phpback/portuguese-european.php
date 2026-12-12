@@ -2,6 +2,7 @@
 
 return [
     'label_google_link' => 'Ligar conta Google',
+    'label_revoke_external_recovery' => 'Remover também as ligações ao Google e ao fórum',
     'message_google_linked' => 'Conta Google ligada.',
     'error_google_link' => 'Não foi possível ligar a conta Google. Tente novamente no seu perfil.',
     'error_google_existing_account' => 'Inicie sessão na sua conta PHPBack e ligue o Google no seu perfil.',

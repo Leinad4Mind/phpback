@@ -178,7 +178,7 @@ class UserModel extends Model
      * An email-based recovery establishes the owner of an unconfirmed account.
      * Discard credentials attached before that proof of email ownership.
      */
-    public function recoverPassword(int $id, string $newPassword): bool
+    public function recoverPassword(int $id, string $newPassword, bool $revokeExternal = false): bool
     {
         $user = $this->find($id);
         if ($user === null) {
@@ -189,7 +189,7 @@ class UserModel extends Model
         if (property_exists($user, 'email_verified_at')) {
             $changes['email_verified_at'] = $user->email_verified_at ?? date('Y-m-d H:i:s');
         }
-        if (! self::isEmailVerified($user)) {
+        if ($revokeExternal || ! self::isEmailVerified($user)) {
             foreach (['phpbb_user_id', 'google_id'] as $identity) {
                 if (property_exists($user, $identity)) {
                     $changes[$identity] = null;

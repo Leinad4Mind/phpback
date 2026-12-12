@@ -155,6 +155,24 @@ final class PasswordResetTest extends CIUnitTestCase
         $this->assertTrue(UserModel::isEmailVerified($users->find($id)));
     }
 
+    public function testRecoveryCanRevokeExternalCredentialsOnAConfirmedAccount(): void
+    {
+        $users = model(UserModel::class);
+        $user = $users->createPhpbbMember(42, 'Forum member', 'forum@example.com', 10);
+        $id = (int) $user->id;
+        $users->markEmailVerified($id);
+        $users->linkGoogle($id, 'google-linked');
+        $token = $this->requestLink('forum@example.com');
+
+        $this->withSession([])->post('action/reset-password', [
+            'token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen123', 'revoke_external' => '1',
+        ])->assertRedirectTo(site_url('login/passwordreset'));
+
+        $this->assertNull($users->findByPhpbbUserId(42));
+        $this->assertNull($users->findByGoogleId('google-linked'));
+        $this->assertNotNull($users->attemptLogin('forum@example.com', 'chosen123'));
+    }
+
     public function testAMailboxGetsAtMostThreeLinksAnHour(): void
     {
         model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);

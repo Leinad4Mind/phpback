@@ -282,7 +282,7 @@ class Action extends BaseController
 
         $userId = $resets->consume($token);
         $users  = model(UserModel::class);
-        if ($userId === null || ! $users->recoverPassword($userId, $new)) {
+        if ($userId === null || ! $users->recoverPassword($userId, $new, $this->request->getPost('revoke_external') === '1')) {
             return redirect()->to('login/resetinvalid');
         }
         model(RememberTokenModel::class)->clearForUser($userId);

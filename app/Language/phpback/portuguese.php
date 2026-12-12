@@ -2,6 +2,7 @@
 
 return [
     'label_google_link' => 'Vincular conta Google',
+    'label_revoke_external_recovery' => 'Remover também os vínculos com o Google e o fórum',
     'message_google_linked' => 'Conta Google vinculada.',
     'error_google_link' => 'Não foi possível vincular a conta Google. Tente novamente no seu perfil.',
     'error_google_existing_account' => 'Entre na sua conta PHPBack e vincule o Google no seu perfil.',

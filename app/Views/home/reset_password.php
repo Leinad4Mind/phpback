@@ -36,6 +36,10 @@
                     'lang' => $lang,
                 ], ['saveData' => false]) ?>
             </div>
+            <label class="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="revoke_external" value="1" checked class="mt-1">
+                <?= esc($lang['label_revoke_external_recovery']) ?>
+            </label>
             <button type="submit" class="inline-flex w-full items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 cursor-pointer">
                 <?= esc($lang['label_save_password']) ?>
             </button>

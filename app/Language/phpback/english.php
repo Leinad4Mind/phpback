@@ -164,6 +164,7 @@ return [
     'label_sign_in' => 'Sign in',
     'label_sign_in_google' => 'Sign in with Google',
     'label_google_link' => 'Link Google account',
+    'label_revoke_external_recovery' => 'Also remove linked Google and forum sign-in methods',
     'message_google_linked' => 'Google account linked.',
     'error_google_link' => 'Could not link the Google account. Try again from your profile.',
     'error_google_existing_account' => 'Sign in to your existing PHPBack account, then link Google from your profile.',
