@@ -6,16 +6,14 @@ x-php-build: &php-build
   args:
     PHP_VERSION: ${LAB_PHP_VERSION:-8.4}
 
-x-php-service: &php-service
-  depends_on:
-    db:
-      condition: service_healthy
-  tmpfs:
-    - /app/writable
+x-db-dependency: &db-dependency
+  db:
+    condition: service_healthy
 
 services:
   db:
     image: mariadb:11.4
+    restart: unless-stopped
     environment:
       MARIADB_DATABASE: phpback
       MARIADB_USER: phpback
@@ -30,7 +28,8 @@ services:
       retries: 20
 
   web:
-    <<: *php-service
+    depends_on: *db-dependency
+    restart: unless-stopped
     build:
       <<: *php-build
       target: web
@@ -48,14 +47,17 @@ services:
       - ../../app:/app/app:ro
       - ../../public:/app/public:ro
       - ../../spark:/app/spark:ro
+      - writable:/app/writable
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/install') === false ? 1 : 0);"]
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/favicon.ico') === false ? 1 : 0);"]
       interval: 3s
       timeout: 5s
       retries: 20
 
   tests:
-    <<: *php-service
+    depends_on: *db-dependency
+    tmpfs:
+      - /app/writable
     profiles: [test]
     build:
       <<: *php-build
@@ -86,3 +88,4 @@ services:
 
 volumes:
   database:
+  writable:

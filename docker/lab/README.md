@@ -32,12 +32,12 @@ This example opens at [port 18082](http://127.0.0.1:18082/install) and uses the
 legacy table prefix. Each project gets its own database volume. The same
 settings can be passed as environment variables from Bash or other shells.
 
-The lab creates `writable/` in a temporary filesystem at startup. Restarting
-the web container clears cache, logs, sessions and uploaded files. MariaDB
-keeps ideas, comments and votes in its own volume. Test the restart behavior
-by uploading and downloading an attachment, restarting the web service with
-`docker compose @lab restart web`, and reopening the idea. It should still
-exist. The old attachment should return 404, and you may need to sign in again.
+The web service keeps `writable/` in a Docker volume, including uploads,
+sessions, cache, logs and debugbar data. MariaDB keeps ideas, comments and
+votes in another volume. To check persistence, upload an attachment,
+restart the web service with `docker compose @lab restart web`, and download
+the attachment again. The automated test runner has its own temporary
+`writable/`.
 
 ## Run and write tests
 
@@ -91,9 +91,9 @@ browser with separate administrator and member sessions. The existing idea
 controls support status changes. Editing the title or description of an
 existing idea has no route or form in this version.
 
-Run `docker compose @lab down` to stop the default lab and keep its database.
+Run `docker compose @lab down` to stop the default lab and keep its volumes.
 To repeat the fresh HTTP test, use a new project and port. The command below
-clears the disposable smoke project and its database so you can reuse it.
+clears the disposable smoke project and both of its volumes so you can reuse it.
 
 ```powershell
 docker compose @lab -p phpback-lab-smoke down --volumes
