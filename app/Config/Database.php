@@ -3,6 +3,7 @@
 namespace Config;
 
 use CodeIgniter\Database\Config;
+use InvalidArgumentException;
 
 /**
  * Database Configuration
@@ -193,6 +194,15 @@ class Database extends Config
     public function __construct()
     {
         parent::__construct();
+
+        // Kubernetes secrets supply strings, and BaseConfig only converts lowercase true and false.
+        foreach (['pConnect', 'DBDebug', 'strictOn'] as $option) {
+            $value = $this->default[$option];
+            if (is_string($value)) {
+                $this->default[$option] = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                    ?? throw new InvalidArgumentException("database.default.{$option} must be a boolean.");
+            }
+        }
 
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that

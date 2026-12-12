@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.1] - 2026-12-12
+
+- **Database configuration:** Accept uppercase and numeric boolean database flags from container environments, including `DB_PCONNECT=TRUE` in existing Helm Secrets. The MySQLi connection now receives a boolean during startup migrations and seeding.
+
 ## [v2.3.0] - 2026-12-12
 
 - **Follow ideas:** Follow and unfollow ideas without spending votes, and get an email when their status changes or the team replies.
