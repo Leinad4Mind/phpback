@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Controllers\Install;
 use App\Models\SettingModel;
 use App\Models\UserModel;
+use CodeIgniter\Config\DotEnv;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -44,5 +46,94 @@ final class InstallTest extends CIUnitTestCase
         // Seeded settings + applied title
         $this->assertSame('My Feedback', model(SettingModel::class)->get('title'));
         $this->assertNotFalse(model(SettingModel::class)->get('maxvotes'));
+    }
+
+    public function testInstalledSiteRefusesDatabaseConfigChanges(): void
+    {
+        model(UserModel::class)->createUser('Boss', 'boss@example.com', 'secret123', 10, 3);
+
+        $this->assertEnvUnchanged(function (): void {
+            $this->post('install/run', $this->dbConfig(['db_host' => 'attacker.example']))
+                ->assertSessionHas('error');
+        });
+    }
+
+    public function testDatabaseConfigRejectsLineBreaks(): void
+    {
+        $this->assertEnvUnchanged(function (): void {
+            $this->post('install/run', $this->dbConfig(['db_pass' => "x\nCI_ENVIRONMENT = development"]))
+                ->assertSessionHas('error');
+        });
+    }
+
+    public function testEnvQuoteRoundTripsThroughDotEnv(): void
+    {
+        $value = "it's C:\\data\\phpback.db\\";
+        $quote = new \ReflectionMethod(Install::class, 'envQuote');
+        $dir   = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'phpback-env-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+
+        try {
+            file_put_contents($dir . '/.env', 'PHPBACK_TEST_VALUE = ' . $quote->invoke(new Install(), $value) . "\n");
+            $parsed = (new DotEnv($dir))->parse();
+        } finally {
+            @unlink($dir . '/.env');
+            @rmdir($dir);
+        }
+
+        $this->assertSame($value, $parsed['PHPBACK_TEST_VALUE'] ?? null);
+    }
+
+    public function testUpgradeRequiresSystemAdministrator(): void
+    {
+        $users = model(UserModel::class);
+        $users->createUser('Boss', 'boss@example.com', 'secret123', 10, 3);
+        $users->createUser('Mod', 'mod@example.com', 'secret123', 10, 2);
+        $migrations = $this->db->table('migrations');
+        $last       = $migrations->orderBy('id', 'DESC')->get(1)->getRow();
+        $this->db->table('migrations')->where('id', $last->id)->delete();
+        $applied = fn (): int => $this->db->table('migrations')->where('class', $last->class)->countAllResults();
+
+        $this->post('install/run', ['action' => 'upgrade'])->assertSessionHas('error');
+        $this->post('install/run', ['action' => 'upgrade', 'admin_email' => 'mod@example.com', 'admin_password' => 'secret123'])
+            ->assertSessionHas('error');
+        $this->assertSame(0, $applied());
+
+        $this->post('install/run', ['action' => 'upgrade', 'admin_email' => 'boss@example.com', 'admin_password' => 'secret123'])
+            ->assertSessionMissing('error');
+        $this->assertSame(1, $applied());
+    }
+
+    /** @return array<string, string> */
+    private function dbConfig(array $overrides = []): array
+    {
+        return $overrides + [
+            'action'    => 'saveconfig',
+            'db_driver' => 'MySQLi',
+            'db_host'   => 'localhost',
+            'db_port'   => '3306',
+            'db_name'   => 'phpback',
+            'db_user'   => 'phpback',
+            'db_pass'   => 'secret',
+            'db_prefix' => '',
+        ];
+    }
+
+    /** Runs a request that must not touch the project's .env, restoring it if it does. */
+    private function assertEnvUnchanged(callable $request): void
+    {
+        $path   = ROOTPATH . '.env';
+        $before = is_file($path) ? file_get_contents($path) : null;
+
+        try {
+            $request();
+        } finally {
+            $after = is_file($path) ? file_get_contents($path) : null;
+            if ($after !== $before) {
+                $before === null ? unlink($path) : file_put_contents($path, $before);
+            }
+        }
+
+        $this->assertSame($before, $after, 'The installer rewrote .env');
     }
 }

@@ -25,6 +25,7 @@ class Install extends BaseController
     public function index()
     {
         $state = $this->detectState();
+        $state['signedInAdmin'] = $state['state'] === 'upgrade' && $this->signedInSystemAdmin() !== null;
 
         return view('install/index', $state + ['message' => session('message'), 'error' => session('error')]);
     }
@@ -32,19 +33,30 @@ class Install extends BaseController
     public function run()
     {
         $action = (string) $this->request->getPost('action');
+        $state  = $this->detectState();
 
         if ($action === 'saveconfig') {
-            $this->writeEnvDatabase();
+            // Once an administrator exists, only the server owner may change the
+            // database connection (by editing .env directly).
+            if (! in_array($state['state'], ['noconfig', 'install'], true)) {
+                return redirect()->to('install')->with('error', 'The database configuration can no longer be changed from the installer.');
+            }
+            if (! $this->writeEnvDatabase()) {
+                return redirect()->to('install')->with('error', 'Invalid database configuration: values cannot contain line breaks or control characters.');
+            }
 
             return redirect()->to('install')->with('message', 'DB configuration saved. Verifying connection…');
         }
 
-        $state = $this->detectState();
         if ($state['state'] === 'noconfig') {
             return redirect()->to('install')->with('error', 'Cannot connect to the database. Check your configuration.');
         }
         if ($state['state'] === 'done') {
             return redirect()->to('install')->with('message', 'Already installed and up to date.');
+        }
+        // An existing installation is upgraded only by one of its level-3 administrators.
+        if ($state['state'] === 'upgrade' && ! $this->upgradeAuthorized()) {
+            return redirect()->to('install')->with('error', 'Sign in with the email and password of a system administrator to apply the upgrade.');
         }
 
         // Apply all pending migrations (creates core tables on a fresh DB,
@@ -61,7 +73,7 @@ class Install extends BaseController
         $seeder->call('RolesPermissionsSeeder');
 
         // Fresh install: create the first administrator.
-        if ($action === 'install') {
+        if ($action === 'install' && $state['state'] === 'install') {
             $users = model(UserModel::class);
             if ($users->getAdmins() === []) {
                 $name  = trim((string) $this->request->getPost('admin_name'));
@@ -133,9 +145,40 @@ class Install extends BaseController
     }
 
     /**
-     * Writes the database.default.* keys into the project .env file.
+     * A level-3 administrator, either already signed in or identified by the
+     * credentials sent with the upgrade form.
      */
-    private function writeEnvDatabase(): void
+    private function upgradeAuthorized(): bool
+    {
+        if ($this->signedInSystemAdmin() !== null) {
+            return true;
+        }
+        if (! service('throttler')->check(md5('installupgrade_' . $this->request->getIPAddress()), 8, MINUTE)) {
+            return false;
+        }
+
+        $user = model(UserModel::class)->attemptLogin(
+            trim((string) $this->request->getPost('admin_email')),
+            (string) $this->request->getPost('admin_password')
+        );
+
+        return $user !== null && (int) $user->isadmin >= 3 && UserModel::activeBanDays($user) === null;
+    }
+
+    /** The signed-in user, when the database still lists them as an active level-3 administrator. */
+    private function signedInSystemAdmin(): ?object
+    {
+        $userId = current_user_id();
+        $user   = $userId !== null ? model(UserModel::class)->findUser($userId) : null;
+
+        return $user !== null && (int) $user->isadmin >= 3 && UserModel::activeBanDays($user) === null ? $user : null;
+    }
+
+    /**
+     * Writes the database.default.* keys into the project .env file.
+     * Returns false, writing nothing, when a value could break out of its line.
+     */
+    private function writeEnvDatabase(): bool
     {
         $values = [
             'database.default.DBDriver' => (string) $this->request->getPost('db_driver') ?: 'MySQLi',
@@ -147,6 +190,17 @@ class Install extends BaseController
             // Table prefix — existing PHPBack installs use `voice_`.
             'database.default.DBPrefix' => (string) $this->request->getPost('db_prefix'),
         ];
+
+        foreach ($values as $value) {
+            if (preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+                return false;
+            }
+        }
+        if (! in_array($values['database.default.DBDriver'], ['MySQLi', 'Postgre', 'SQLite3'], true)
+            || ! ctype_digit($values['database.default.port'])
+            || preg_match('/^\w*$/', $values['database.default.DBPrefix']) !== 1) {
+            return false;
+        }
 
         $envPath = ROOTPATH . '.env';
         $lines   = is_file($envPath) ? file($envPath, FILE_IGNORE_NEW_LINES) : [];
@@ -166,11 +220,12 @@ class Install extends BaseController
             }
         }
 
-        file_put_contents($envPath, implode("\n", $lines) . "\n", LOCK_EX);
+        return file_put_contents($envPath, implode("\n", $lines) . "\n", LOCK_EX) !== false;
     }
 
+    /** Single-quotes a value the way CodeIgniter's DotEnv reads it back. */
     private function envQuote(string $value): string
     {
-        return $value === '' ? "''" : "'" . str_replace("'", "\\'", $value) . "'";
+        return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
     }
 }

@@ -154,9 +154,24 @@
                 There <?= $pending === 1 ? 'is' : 'are' ?> <span class="inline-flex items-center rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground"><?= (int) $pending ?></span> pending database migration<?= $pending === 1 ? '' : 's' ?> to apply. This is safe and will not remove existing data.
             </p>
             
-            <form method="post" action="<?= base_url('install/run') ?>">
+            <form method="post" action="<?= base_url('install/run') ?>" class="space-y-4">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="upgrade">
+                <?php if (empty($signedInAdmin)): ?>
+                    <p class="text-sm text-muted-foreground">Confirm with the email and password of a system administrator (level 3).</p>
+                    <div class="space-y-2">
+                        <label for="UpgradeAdminEmail" class="text-sm font-medium leading-none">Email</label>
+                        <input type="email" id="UpgradeAdminEmail" name="admin_email" required autocomplete="username" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                    </div>
+                    <div class="space-y-2">
+                        <label for="UpgradeAdminPassword" class="text-sm font-medium leading-none">Password</label>
+                        <?= view('components/password_input', [
+                            'inputId' => 'UpgradeAdminPassword',
+                            'inputName' => 'admin_password',
+                            'autocomplete' => 'current-password',
+                        ], ['saveData' => false]) ?>
+                    </div>
+                <?php endif; ?>
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">
                     Apply Upgrade
                 </button>
