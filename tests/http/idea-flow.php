@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-// Run against a fresh Compose lab. Each client keeps its own session and CSRF cookie.
+// Run against a fresh Compose project. Each client keeps its own session and CSRF cookie.
 final class LabClient
 {
     private CurlHandle $client;
     private string $token = '';
     public string $redirectPath = '';
 
-    public function __construct()
+    public function __construct(private int $port)
     {
         $this->client = curl_init();
         curl_setopt_array($this->client, [
@@ -44,7 +44,7 @@ final class LabClient
 
     private function request(string $path, int $expectedStatus): string
     {
-        curl_setopt($this->client, CURLOPT_URL, 'http://web:8080' . $path);
+        curl_setopt($this->client, CURLOPT_URL, "http://web:{$this->port}" . $path);
         $body = curl_exec($this->client);
         $status = curl_getinfo($this->client, CURLINFO_RESPONSE_CODE);
         check(is_string($body), "{$path}: " . curl_error($this->client));
@@ -71,8 +71,9 @@ function find(string $pattern, string $html, string $message): string
 }
 
 try {
-    $admin = new LabClient();
-    $user = new LabClient();
+    $port = (int) (getenv('PHPBACK_HTTP_PORT') ?: 8080);
+    $admin = new LabClient($port);
+    $user = new LabClient($port);
     $email = 'member@example.invalid';
     $password = 'lab-test-password';
     $title = 'Add keyboard shortcuts';

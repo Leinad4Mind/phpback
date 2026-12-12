@@ -12,20 +12,20 @@ final class DatabaseConfigTest extends CIUnitTestCase
 {
     public function testDatabaseConnectionUsesContainerEnvironment(): void
     {
-        $previousHost   = getenv('DB_HOST');
-        $previousDriver = getenv('DB_DRIVER');
+        $previousHost   = getenv('database_default_hostname');
+        $previousPrefix = getenv('database_default_DBPrefix');
 
         try {
-            putenv('DB_HOST=mariadb.internal');
-            putenv('DB_DRIVER=mysqli');
+            putenv('database_default_hostname=mariadb.internal');
+            putenv('database_default_DBPrefix=voice_');
 
             $config = new Database();
 
             $this->assertSame('mariadb.internal', $config->default['hostname']);
-            $this->assertSame('MySQLi', $config->default['DBDriver']);
+            $this->assertSame('voice_', $config->default['DBPrefix']);
         } finally {
-            $previousHost === false ? putenv('DB_HOST') : putenv('DB_HOST=' . $previousHost);
-            $previousDriver === false ? putenv('DB_DRIVER') : putenv('DB_DRIVER=' . $previousDriver);
+            $previousHost === false ? putenv('database_default_hostname') : putenv('database_default_hostname=' . $previousHost);
+            $previousPrefix === false ? putenv('database_default_DBPrefix') : putenv('database_default_DBPrefix=' . $previousPrefix);
         }
     }
 }

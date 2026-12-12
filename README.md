@@ -72,55 +72,9 @@ GitHub's automatically generated `Source code (zip)` and
 Run PHPBack on PHP 8.2–8.5 with MariaDB, open the installer in a browser,
 and run the PHP, Vue and HTTP tests. [Local Docker lab guide](docker/lab/README.md)
 ## Container deployment
-Run PHPBack in a PHP-FPM container behind a web server such as Nginx. Nginx
-serves files from `public/` and forwards application requests to PHP-FPM; the
-PHP container contains the full application. Keep `public/index.php` at the
-same absolute path in both containers so the script path sent by Nginx resolves
-inside PHP-FPM. Set the PHP container's `app_baseURL` environment variable to
-the public site URL, including the trailing slash (for example,
-`https://your-domain/`). PHP uses this value to generate absolute URLs.
-Changing it does not require rebuilding `public/dist`.
 
-Configure Nginx to use the application's `public/` directory as its document
-root, serve static assets directly, and route application paths to
-`/index.php` while preserving the query string. Forward only `/index.php` to
-PHP-FPM and return 404 for other `.php` paths. The example uses
-`127.0.0.1:9000` when Nginx and PHP-FPM share a network namespace; otherwise,
-use the PHP-FPM container's reachable service address. Both containers must
-use the same application path so PHP-FPM can resolve the script path sent by
-Nginx.
-
-Pass database connection settings to the PHP container at runtime using
-`DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`. Optional settings include
-`DB_DRIVER`, `DB_PREFIX`, `DB_PCONNECT`, `DB_DEBUG`, `DB_CHAR_SET`, `DB_COLLAT`,
-`DB_SWAP_PRE`, `DB_STRICTON`, and `DB_PORT`. Keep credentials in runtime
-configuration rather than baking them into the image. `DB_HOST` must be
-reachable from the PHP container; use the database service's hostname rather
-than `localhost` when the database runs in another container, since `localhost`
-can make MySQLi try a local socket.
-
-Ensure the PHP-FPM worker can write to `writable/` (including its cache,
-session, log, and upload directories). In the standard PHP image the worker
-runs as `www-data`, so the directory must be owned or writable by that user.
-
-Example configuration files are provided for [Nginx](docs/deploy-example/default.conf),
-[PHP-FPM](docs/deploy-example/www.conf), and
-[`php.ini`](docs/deploy-example/php.ini), along with separate
-[Nginx](docs/deploy-example/Dockerfile.nginx) and
-[PHP](docs/deploy-example/Dockerfile.php) image definitions. Build both images
-from the project root:
-
-```
-docker build -f docs/deploy-example/Dockerfile.php -t phpback-php .
-docker build -f docs/deploy-example/Dockerfile.nginx -t phpback-nginx .
-```
-
-The PHP image uses the moving `php:fpm` tag (the current PHP-FPM image); the
-Nginx image uses `nginx:latest`. The examples place the app under
-`/var/www/html` in both images and expect PHP-FPM to be reachable as
-`php-fpm:9000`. Adjust the path and address for your container network, and
-tune the PHP-FPM worker counts to the memory and traffic limits of your
-container.
+Run PHPBack with Nginx, PHP-FPM and MariaDB using the production example.
+[Docker deployment guide](docs/deploy-example/README.md)
 
 ## Frontend development
 Deploys do **not** need Node: the compiled assets are committed in `public/dist`.

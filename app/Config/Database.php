@@ -194,26 +194,6 @@ class Database extends Config
     {
         parent::__construct();
 
-        foreach ([
-            'hostname' => 'DB_HOST',
-            'username' => 'DB_USER',
-            'password' => 'DB_PASSWORD',
-            'database' => 'DB_NAME',
-            'DBPrefix' => 'DB_PREFIX',
-            'pConnect' => 'DB_PCONNECT',
-            'DBDebug' => 'DB_DEBUG',
-            'charset' => 'DB_CHAR_SET',
-            'DBCollat' => 'DB_COLLAT',
-            'swapPre' => 'DB_SWAP_PRE',
-            'strictOn' => 'DB_STRICTON',
-            'port' => 'DB_PORT',
-        ] as $setting => $environmentVariable) {
-            $this->default[$setting] = env($environmentVariable, $this->default[$setting]);
-        }
-
-        $driver = (string) env('DB_DRIVER', $this->default['DBDriver']);
-        $this->default['DBDriver'] = strcasecmp($driver, 'mysqli') === 0 ? 'MySQLi' : $driver;
-
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that
         // we don't overwrite live data on accident.

@@ -1,0 +1,13 @@
+**
+!app/
+!app/**
+!public/
+!public/**
+!composer.json
+!composer.lock
+!spark
+!docs/
+!docs/deploy-example/
+!docs/deploy-example/php.ini
+!docs/deploy-example/www.conf
+!docs/deploy-example/start-php.sh

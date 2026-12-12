@@ -5,7 +5,6 @@ namespace Config;
 use CodeIgniter\Config\BaseConfig;
 use CodeIgniter\Debug\ExceptionHandler;
 use CodeIgniter\Debug\ExceptionHandlerInterface;
-use CodeIgniter\Log\Handlers\ErrorlogHandler;
 use Psr\Log\LogLevel;
 use Throwable;
 
@@ -102,23 +101,6 @@ class Exceptions extends BaseConfig
      */
     public function handler(int $statusCode, Throwable $exception): ExceptionHandlerInterface
     {
-        if ($statusCode >= 500) {
-            for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
-                error_log(
-                    sprintf(
-                        '[PHPBack] %s: %s in %s:%d%s%s',
-                        $cause::class,
-                        $cause->getMessage(),
-                        $cause->getFile(),
-                        $cause->getLine(),
-                        PHP_EOL,
-                        $cause->getTraceAsString(),
-                    ),
-                    ErrorlogHandler::TYPE_SAPI,
-                );
-            }
-        }
-
         return new ExceptionHandler($this);
     }
 }

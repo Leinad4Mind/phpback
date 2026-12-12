@@ -1,0 +1,58 @@
+name: phpback
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${PHPBACK_DB_NAME:-phpback}
+      MARIADB_USER: ${PHPBACK_DB_USER:-phpback}
+      MARIADB_PASSWORD: ${PHPBACK_DB_PASSWORD:?Set PHPBACK_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set MARIADB_ROOT_PASSWORD}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  php-fpm:
+    build:
+      context: ../..
+      dockerfile: docs/deploy-example/Dockerfile.php
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CI_ENVIRONMENT: production
+      app_baseURL: ${PHPBACK_BASE_URL:-http://127.0.0.1:8080/}
+      database_default_hostname: db
+      database_default_database: ${PHPBACK_DB_NAME:-phpback}
+      database_default_username: ${PHPBACK_DB_USER:-phpback}
+      database_default_password: ${PHPBACK_DB_PASSWORD:?Set PHPBACK_DB_PASSWORD}
+      database_default_DBPrefix: ${PHPBACK_DB_PREFIX:-}
+      logger_stderr: "true"
+    volumes:
+      - writable:/var/www/html/writable
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000, timeout: 2) === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: ../..
+      dockerfile: docs/deploy-example/Dockerfile.nginx
+    restart: unless-stopped
+    depends_on:
+      php-fpm:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PHPBACK_PORT:-8080}:80"
+
+volumes:
+  database:
+  writable:

@@ -42,6 +42,9 @@ class Logger extends BaseConfig
      */
     public $threshold = (ENVIRONMENT === 'production') ? 4 : 9;
 
+    /** Also send application errors to the PHP error log. */
+    public bool $stderr = false;
+
     /**
      * --------------------------------------------------------------------------
      * Date Format for Logs
@@ -121,15 +124,6 @@ class Logger extends BaseConfig
              */
             'path' => '',
         ],
-        ErrorlogHandler::class => [
-            'handles' => [
-                'alert',
-                'emergency',
-                'error',
-                'warning',
-            ],
-            'messageType' => ErrorlogHandler::TYPE_SAPI,
-        ],
 
         /*
          * The ChromeLoggerHandler requires the use of the Chrome web browser
@@ -158,4 +152,16 @@ class Logger extends BaseConfig
         //     'messageType' => 0,
         // ],
     ];
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if ($this->stderr) {
+            $this->handlers[ErrorlogHandler::class] = [
+                'handles' => ['emergency', 'alert', 'critical', 'error', 'warning'],
+                'messageType' => ErrorlogHandler::TYPE_OS,
+            ];
+        }
+    }
 }
