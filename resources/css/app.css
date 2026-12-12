@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The built bundle is not a source: scanning it made each build depend on the previous one. */
+@source not "../../public/dist";
 
 @custom-variant dark (&:is(.dark *));
 
