@@ -172,6 +172,23 @@ final class AdminTest extends CIUnitTestCase
         $this->assertSame(0, (int) model(UserModel::class)->find($victim)->banned);
     }
 
+    public function testBanShortcutAppearsOnOtherUsersProfilesWithUserManagementPermissions(): void
+    {
+        $author = (int) model(UserModel::class)->createUser('Author', 'author@example.com', 'secret123', 10);
+        $category = model(CategoryModel::class)->addCategory('General', 'Description');
+        $idea = model(IdeaModel::class)->addIdea('An idea by the author', 'A description long enough for an idea.', $author, $category);
+        $session = $this->adminSession();
+        $session['isadmin'] = 2;
+        $profile = 'profile/' . $author;
+
+        $this->withSession($session)->get('idea/' . $idea)->assertDontSee('Ban user');
+        $this->withSession($session)->get($profile)->assertSeeLink('Ban user');
+        $this->withSession($session)->get('profile/' . $this->adminId)->assertDontSee('Ban user');
+
+        $session['isadmin'] = 1;
+        $this->withSession($session)->get($profile)->assertDontSee('Ban user');
+    }
+
     /**
      * Regression: CheckboxIsland's hidden sync input only exists in the DOM
      * when checked, so an unchecked box sends no `setting-{id}` field at all.
