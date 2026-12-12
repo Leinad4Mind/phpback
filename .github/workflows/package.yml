@@ -3,10 +3,16 @@ name: Distribution packages
 on:
   pull_request:
   push:
+    branches: ['release/v*']
     tags: ['v*']
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Recreate the release assets for an existing tag and container image
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -15,10 +21,44 @@ concurrency:
   group: distribution-${{ github.ref }}
 
 jobs:
+  target:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      source: ${{ steps.version.outputs.source }}
+      reuse_image: ${{ steps.version.outputs.reuse_image }}
+    steps:
+      - name: Select the application version
+        id: version
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          tag="$EVENT_TAG"
+          reuse_image=false
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            tag="$REQUESTED_TAG"
+            reuse_image=true
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" == release/v* ]]; then
+            tag="${GITHUB_REF_NAME#release/}"
+            reuse_image=true
+          elif [[ -z "$tag" && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [[ -n "$tag" ]]; then
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$ ]]
+            echo "source=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "reuse_image=$reuse_image" >> "$GITHUB_OUTPUT"
+
   package:
+    needs: target
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.source }}
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -55,11 +95,14 @@ jobs:
           if-no-files-found: error
 
   helm:
+    needs: target
     runs-on: ubuntu-latest
     env:
-      RELEASE_TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+      RELEASE_TAG: ${{ needs.target.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.source }}
       - uses: azure/setup-helm@v4
         with:
           version: v4.3.3
@@ -84,42 +127,59 @@ jobs:
           if-no-files-found: error
 
   image:
-    if: github.event_name == 'release' || github.ref_type == 'tag'
+    needs: target
+    if: needs.target.outputs.tag != ''
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.target.outputs.tag }}
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+        if: needs.target.outputs.reuse_image != 'true'
+        with:
+          ref: ${{ needs.target.outputs.source }}
       - uses: docker/setup-qemu-action@v3
+        if: needs.target.outputs.reuse_image != 'true'
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Set image repository
+      - name: Set image reference
         id: repository
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+        run: echo "reference=ghcr.io/${GITHUB_REPOSITORY,,}:$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - name: Check the published image
+        if: needs.target.outputs.reuse_image == 'true'
+        env:
+          IMAGE: ${{ steps.repository.outputs.reference }}
+        run: docker buildx imagetools inspect "$IMAGE"
       - uses: docker/build-push-action@v6
+        if: needs.target.outputs.reuse_image != 'true'
         with:
           context: .
           file: docs/deploy-example/Dockerfile.php
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.repository.outputs.name }}:${{ github.event.release.tag_name || github.ref_name }}
+          tags: ${{ steps.repository.outputs.reference }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ github.event.release.tag_name || github.ref_name }}
+            org.opencontainers.image.version=${{ needs.target.outputs.tag }}
 
   publish:
-    if: github.event_name == 'release' || github.ref_type == 'tag'
-    needs: [package, helm, image]
+    if: needs.target.outputs.tag != ''
+    needs: [target, package, helm, image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.source }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           name: phpback
@@ -130,12 +190,22 @@ jobs:
       - name: Publish the ZIP and Helm chart
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+          RELEASE_TAG: ${{ needs.target.outputs.tag }}
         run: |
           chart="phpback-${RELEASE_TAG#v}.tgz"
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" phpback.zip "$chart" --repo "$GITHUB_REPOSITORY" --clobber
+          if release=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets 2>/dev/null); then
+            if [[ "$(jq -r .isDraft <<< "$release")" == true ]]; then
+              gh release upload "$RELEASE_TAG" phpback.zip "$chart" --repo "$GITHUB_REPOSITORY" --clobber
+              gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            else
+              for asset in phpback.zip "$chart"; do
+                if ! jq -e --arg name "$asset" '.assets | any(.name == $name)' <<< "$release" >/dev/null; then
+                  gh release upload "$RELEASE_TAG" "$asset" --repo "$GITHUB_REPOSITORY"
+                fi
+              done
+            fi
           else
+            git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
             gh release create "$RELEASE_TAG" phpback.zip "$chart" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "PHPBack $RELEASE_TAG" --notes-from-tag
+              --verify-tag --title "PHPBack $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
