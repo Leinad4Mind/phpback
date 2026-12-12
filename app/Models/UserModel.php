@@ -12,7 +12,7 @@ class UserModel extends Model
     protected $primaryKey    = 'id';
     protected $returnType    = 'object';
     protected $useTimestamps = false;
-    protected $allowedFields = ['name', 'email', 'pass', 'votes', 'isadmin', 'banned', 'role_id', 'google_id', 'email_verified_at'];
+    protected $allowedFields = ['name', 'email', 'pass', 'votes', 'isadmin', 'banned', 'role_id', 'google_id', 'email_verified_at', 'phpbb_user_id'];
 
     public function findUser(int $id): ?object
     {
@@ -48,6 +48,40 @@ class UserModel extends Model
     public function linkGoogle(int $userId, string $googleId): bool
     {
         return $this->update($userId, ['google_id' => $googleId]);
+    }
+
+    public function hasPhpbbIdentityColumn(): bool
+    {
+        return $this->db->fieldExists('phpbb_user_id', $this->table);
+    }
+
+    public function findByPhpbbUserId(int $phpbbUserId): ?object
+    {
+        return $this->where('phpbb_user_id', $phpbbUserId)->first();
+    }
+
+    public function createPhpbbMember(int $phpbbUserId, string $name, string $email, int $votes): ?object
+    {
+        $id = $this->insert([
+            'phpbb_user_id' => $phpbbUserId,
+            'name'          => $name,
+            'email'         => self::normalizeEmail($email),
+            'pass'          => '',
+            'votes'         => $votes,
+            'isadmin'       => 0,
+            'banned'        => 0,
+            'role_id'       => 2,
+        ]);
+
+        return $id === false ? null : $this->find((int) $id);
+    }
+
+    public function linkPhpbbMember(int $id, int $phpbbUserId): bool
+    {
+        $updated = $this->builder()->where('id', $id)->where('phpbb_user_id', null)
+            ->update(['phpbb_user_id' => $phpbbUserId]);
+
+        return $updated && $this->db->affectedRows() === 1;
     }
 
     /**

@@ -16,6 +16,7 @@ use App\Models\UserModel;
 use App\Models\VoteModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\ResponseInterface;
+use Config\PhpbbSso;
 
 class Home extends BaseController
 {
@@ -231,6 +232,8 @@ class Home extends BaseController
 
         if (is_logged_in() && (int) $user->id === current_user_id()) {
             $data['votes'] = $this->userVotes((int) $user->id);
+            $data['phpbbEnabled'] = $this->phpbbEnabled();
+            $data['phpbbPending'] = $data['phpbbEnabled'] ? PhpbbAuth::pendingLink((int) $user->id) : null;
         }
 
         return $this->render('home/user', $data);
@@ -251,6 +254,7 @@ class Home extends BaseController
         $data['error']         = $error;
         $data['ban']           = (int) $ban;
         $data['googleEnabled'] = $this->googleEnabled();
+        $data['phpbbEnabled'] = $this->phpbbEnabled();
 
         return $this->render('home/login', $data);
     }
@@ -330,6 +334,11 @@ class Home extends BaseController
     /**
      * "Sign in with Google" is offered once both credentials are configured.
      */
+    private function phpbbEnabled(): bool
+    {
+        return config(PhpbbSso::class)->isConfigured() && model(UserModel::class)->hasPhpbbIdentityColumn();
+    }
+
     private function googleEnabled(): bool
     {
         $settings = model(SettingModel::class);

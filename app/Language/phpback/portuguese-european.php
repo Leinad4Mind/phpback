@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'label_phpbb_sign_in' => 'Entrar com a conta do fórum',
+    'label_phpbb_link' => 'Ligar conta do fórum',
+    'text_phpbb_confirm_link' => 'Queres ligar a conta do fórum %s a esta conta?',
+    'message_phpbb_linked' => 'Conta do fórum ligada.',
+    'error_phpbb_login' => 'Não foi possível iniciar sessão através do fórum. Tenta novamente.',
+    'error_phpbb_existing_account' => 'Entra na tua conta existente do PHPBack e liga a conta do fórum no teu perfil.',
+    'error_phpbb_already_linked' => 'Uma destas contas já tem uma ligação ao fórum.',
     'label_follow_idea' => 'Seguir ideia',
     'label_unfollow_idea' => 'Deixar de seguir',
     'text_follow_idea' => 'Recebe avisos por email sobre mudanças de estado e respostas da equipa.',

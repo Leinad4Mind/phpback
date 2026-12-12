@@ -66,6 +66,37 @@
 <?php if ($isOwner): ?>
 <div class="bg-card text-card-foreground rounded-lg border shadow-sm p-6 mb-8">
     <h3 class="text-xl font-bold mb-4"><?= esc($lang['label_account_settings']) ?></h3>
+
+    <?php if ($phpbbMessage = session()->getFlashdata('phpbbSsoMessage')): ?>
+        <p role="<?= $phpbbMessage === 'message_phpbb_linked' ? 'status' : 'alert' ?>" class="mb-4 rounded-md border bg-muted p-3 text-sm">
+            <?= esc($lang[$phpbbMessage] ?? $lang['error_phpbb_login']) ?>
+        </p>
+    <?php endif; ?>
+    <?php if (! empty($phpbbEnabled)): ?>
+        <div class="mb-6 border-b pb-4">
+            <?php if (($user->phpbb_user_id ?? null) !== null): ?>
+                <p class="text-sm"><?= esc($lang['message_phpbb_linked']) ?></p>
+            <?php elseif (! empty($phpbbPending)): ?>
+                <p class="mb-3 text-sm"><?= esc(sprintf($lang['text_phpbb_confirm_link'], $phpbbPending['name'])) ?></p>
+                <form method="post" action="<?= esc(site_url('auth/phpbb/confirm-link'), 'attr') ?>" class="flex flex-wrap gap-3">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <?= esc($lang['label_phpbb_link']) ?>
+                    </button>
+                    <button type="submit" name="cancel" value="1" class="h-9 rounded-md border border-input px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <?= esc($lang['label_cancel']) ?>
+                    </button>
+                </form>
+            <?php else: ?>
+                <form method="post" action="<?= esc(site_url('auth/phpbb/link'), 'attr') ?>">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="h-9 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <?= esc($lang['label_phpbb_link']) ?>
+                    </button>
+                </form>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
     
     <?php if ($err > 0): ?>
         <div class="bg-destructive/10 text-destructive border border-destructive/20 p-3 rounded-md mb-6 text-sm font-medium flex items-center gap-2">
