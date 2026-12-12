@@ -83,13 +83,13 @@ docker compose @lab -p phpback-lab-smoke up -d --build --wait web
 docker compose @lab -p phpback-lab-smoke run --rm --build tests php tests/http/idea-flow.php
 ```
 
-The test installs PHPBack, creates a category, registers a member, submits
-an idea with an attachment, approves it, sets its status to Planned, adds a
-comment, casts a vote and withdraws it. It also checks that the downloaded
-attachment matches the uploaded file. The same flow can be exercised in the
-browser with separate administrator and member sessions. The existing idea
-controls support status changes. Editing the title or description of an
-existing idea has no route or form in this version.
+The test installs PHPBack, creates a category, registers a member and submits
+an idea with an attachment. The member edits its title and description from
+the public idea page. The administrator approves the idea and sets its status
+to Planned. The test then adds a comment, casts and withdraws a vote, and
+checks that the downloaded attachment matches the uploaded file. You can
+exercise the same flow in the browser with separate administrator and member
+sessions.
 
 Run `docker compose @lab down` to stop the default lab and keep its volumes.
 To repeat the fresh HTTP test, use a new project and port. The command below

@@ -26,6 +26,10 @@
     </ol>
 </nav>
 
+<?php if (session('ideaEditSaved')): ?>
+    <p role="status" class="mb-6 rounded-md border bg-muted p-3 text-sm"><?= esc($lang['message_idea_updated']) ?></p>
+<?php endif; ?>
+
 <div class="bg-card text-card-foreground rounded-lg border shadow-sm p-6 mb-8">
     <div class="flex flex-col sm:flex-row gap-6">
         
@@ -65,7 +69,18 @@
 
         <!-- Right Column: Idea Details -->
         <div class="flex-1">
-            <h1 class="text-2xl font-bold mb-4"><?= esc($idea->title) ?></h1>
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
+                <h1 class="min-w-0 break-words text-2xl font-bold"><?= esc($idea->title) ?></h1>
+                <?php if ($canEditIdea): ?>
+                    <a href="<?= esc(site_url('editidea/' . $idea->id), 'attr') ?>"
+                        class="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
+                        <svg class="size-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="m16 3 5 5M3 21l4-.8L21 6.2a2 2 0 0 0-3-3L4 17z"/>
+                        </svg>
+                        <?= esc($lang['label_edit_idea']) ?>
+                    </a>
+                <?php endif; ?>
+            </div>
             
             <div class="prose max-w-none text-muted-foreground whitespace-pre-wrap">
                 <?= purify_html($idea->content) ?>

@@ -12,6 +12,7 @@ use App\Models\SettingModel;
 use App\Models\TagModel;
 use App\Models\UserModel;
 use App\Models\VoteModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Home extends BaseController
@@ -142,8 +143,30 @@ class Home extends BaseController
         $data['tags']        = model(TagModel::class)->forIdea((int) $id);
         $data['attachments'] = model(AttachmentModel::class)->forIdea((int) $id);
         $data['userVote']    = is_logged_in() ? model(VoteModel::class)->forUserAndIdea(current_user_id(), (int) $id) : null;
+        $data['canEditIdea'] = $this->canEditIdea($idea);
 
         return $this->render('home/view_idea', $data);
+    }
+
+    public function editIdea($id)
+    {
+        $idea = model(IdeaModel::class)->getIdea((int) $id);
+        if ($idea === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+        if (! $this->canEditIdea($idea)) {
+            return $this->response->setStatusCode(403)->setBody($this->langArray()['error_idea_edit_forbidden']);
+        }
+
+        $data = $this->defaultData();
+        $data['idea'] = $idea;
+        $oldTitle = old('title', null, false);
+        $oldDescription = old('description', null, false);
+        $data['editTitle'] = is_string($oldTitle) ? $oldTitle : $idea->title;
+        $data['editDescription'] = purify_html(is_string($oldDescription) ? $oldDescription : $idea->content);
+        $data['ideaVersion'] = IdeaModel::textVersion($idea);
+
+        return $this->render('home/edit_idea', $data);
     }
 
     public function profile($id, $error = 0)

@@ -10,6 +10,7 @@ use App\Models\SettingModel;
 use App\Models\TagModel;
 use App\Models\UserModel;
 use App\Models\VoteModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
 
 class Action extends BaseController
@@ -245,6 +246,60 @@ class Action extends BaseController
         $this->notifyAdminsOfNewIdea($ideas->getIdea($ideaId));
 
         return redirect()->to(base_url('profile/' . $userId));
+    }
+
+    public function editIdea($id)
+    {
+        $ideas = model(IdeaModel::class);
+        $idea  = $ideas->getIdea((int) $id);
+        if ($idea === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+        if (! $this->canEditIdea($idea)) {
+            return $this->response->setStatusCode(403)->setBody($this->langArray()['error_idea_edit_forbidden']);
+        }
+
+        $back = site_url('editidea/' . $idea->id);
+        if ($this->request->getPost('version') !== IdeaModel::textVersion($idea)) {
+            return redirect()->to($back)->with('ideaEditError', 'error_idea_edit_conflict');
+        }
+
+        $title = $this->request->getPost('title');
+        $description = $this->request->getPost('description');
+        if (! is_string($title) || ! is_string($description)) {
+            return redirect()->to($back)->with('ideaEditError', 'error_request_failed');
+        }
+
+        $title = trim($title);
+        $description = trim(purify_html($description));
+        $titleChanged = $title !== trim($idea->title);
+        $descriptionChanged = $description !== trim(purify_html($idea->content));
+
+        if ($titleChanged && mb_strlen($title) < 9) {
+            return redirect()->to($back)->withInput()->with('ideaEditError', 'error_title');
+        }
+        // Upgraded installations can still have a 255-byte TINYTEXT title column.
+        if ($titleChanged && (mb_strlen($title) > 100 || strlen($title) > 255)) {
+            return redirect()->to($back)->withInput()->with('ideaEditError', 'error_idea_title_too_long');
+        }
+        if ($descriptionChanged) {
+            $text = trim(html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if (mb_strlen($text) < 20) {
+                return redirect()->to($back)->withInput()->with('ideaEditError', 'error_description');
+            }
+            if (strlen($description) > 65535) {
+                return redirect()->to($back)->withInput()->with('ideaEditError', 'error_idea_description_too_long');
+            }
+        }
+
+        if ($titleChanged || $descriptionChanged) {
+            if (! $ideas->updateText($idea, $titleChanged ? $title : $idea->title, $descriptionChanged ? $description : $idea->content)) {
+                return redirect()->to($back)->with('ideaEditError', 'error_idea_edit_conflict');
+            }
+        }
+
+        // The numeric idea URL stays valid after its title and slug change.
+        return redirect()->to(site_url('idea/' . $idea->id))->with('ideaEditSaved', true);
     }
 
     public function comment()

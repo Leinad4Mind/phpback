@@ -34,6 +34,7 @@ $routes->get('category/(:num)/(:segment)/(:segment)/(:segment)/(:segment)/(:num)
 
 $routes->get('idea/(:num)', 'Home::idea/$1');
 $routes->get('idea/(:num)/(:segment)', 'Home::idea/$1');
+$routes->get('editidea/(:num)', 'Home::editIdea/$1', ['filter' => 'login']);
 
 $routes->get('profile/(:num)', 'Home::profile/$1');
 $routes->get('profile/(:num)/(:segment)', 'Home::profile/$1');
@@ -93,6 +94,7 @@ $routes->group('action', ['filter' => 'login'], static function (RouteCollection
     $routes->post('unvote', 'Action::unvote');
     $routes->post('changepassword', 'Action::changepassword');
     $routes->post('newidea', 'Action::newidea');
+    $routes->post('editidea/(:num)', 'Action::editIdea/$1');
     $routes->post('comment', 'Action::comment');
     $routes->post('flag', 'Action::flag');
 });

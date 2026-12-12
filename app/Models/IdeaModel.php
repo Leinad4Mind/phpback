@@ -47,6 +47,22 @@ class IdeaModel extends Model
         return $this->decorate($this->find($id));
     }
 
+    public static function textVersion(object $idea): string
+    {
+        return hash('sha256', serialize([$idea->title, $idea->content]));
+    }
+
+    public function updateText(object $idea, string $title, string $content): bool
+    {
+        // Check the previous text in the update to avoid overwriting a concurrent edit.
+        return $this->builder()
+            ->where('id', (int) $idea->id)
+            ->where('title', $idea->title)
+            ->where('content', $idea->content)
+            ->update(['title' => $title, 'content' => $content])
+            && $this->db->affectedRows() === 1;
+    }
+
     public function getLastIdea(): ?object
     {
         return $this->decorate($this->orderBy('id', 'DESC')->first());

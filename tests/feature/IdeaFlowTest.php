@@ -71,6 +71,97 @@ final class IdeaFlowTest extends CIUnitTestCase
         $this->assertNull(model(IdeaModel::class)->getLastIdea());
     }
 
+    public function testAuthorCanEditIdeaTextFromThePublicPage(): void
+    {
+        $ideas  = model(IdeaModel::class);
+        $ideaId = $ideas->addIdea('Original idea title', '<p>Original description with <strong>formatting</strong>.</p>', $this->userId, $this->catId);
+        $ideas->approve($ideaId);
+        $ideas->adjustVotes($ideaId, 3);
+        $original = $ideas->getIdea($ideaId);
+
+        $this->withSession($this->session())->get('idea/' . $ideaId)->assertSeeLink('Edit idea');
+        $form = $this->withSession($this->session())->get('editidea/' . $ideaId);
+        $form->assertOK();
+        $form->assertSeeInField('title', $original->title);
+
+        $this->withSession($this->session())->post('action/editidea/' . $ideaId, [
+            'version'     => IdeaModel::textVersion($original),
+            'title'       => 'Revised idea title',
+            'description' => '<p>A revised description with <strong>formatting</strong>.</p>',
+            'status'      => 'completed',
+            'votes'       => 99,
+        ])->assertRedirectTo(site_url('idea/' . $ideaId));
+
+        $updated = $ideas->getIdea($ideaId);
+        $this->assertSame('Revised idea title', $updated->title);
+        $this->assertSame('<p>A revised description with <strong>formatting</strong>.</p>', $updated->content);
+        $this->assertSame('considered', $updated->status);
+        $this->assertSame(3, (int) $updated->votes);
+        $this->withSession($this->session())->get('idea/' . $ideaId . '/original-idea-title')->assertSee('Revised idea title');
+    }
+
+    public function testIdeaEditingUsesTheCurrentAccountPermissions(): void
+    {
+        $ideas = model(IdeaModel::class);
+        $users = model(UserModel::class);
+        $ideaId = $ideas->addIdea('An idea to moderate', 'A description long enough for an idea.', $this->userId, $this->catId);
+        $idea = $ideas->getIdea($ideaId);
+        $otherUser = (int) $users->createUser('Moderator', 'moderator@example.com', 'secret123', 10, 1);
+        $session = $this->session();
+        $session['userid'] = $otherUser;
+        $session['isadmin'] = 1;
+        $changes = [
+            'version' => IdeaModel::textVersion($idea),
+            'title' => 'Updated by a moderator',
+            'description' => $idea->content,
+        ];
+
+        $this->post('action/editidea/' . $ideaId, $changes)->assertRedirectTo(site_url('login'));
+        $this->withSession($session)->get('editidea/' . $ideaId)->assertOK();
+
+        // A demoted moderator may still have the old privileges in their session.
+        $users->setAdminLevel($otherUser, 0);
+        $this->withSession($session)->get('idea/' . $ideaId)->assertDontSee('Edit idea');
+        $this->withSession($session)->get('editidea/' . $ideaId)->assertStatus(403);
+        $this->withSession($session)->post('action/editidea/' . $ideaId, $changes)->assertStatus(403);
+
+        $users->setBan($this->userId, -1);
+        $this->withSession($this->session())->post('action/editidea/' . $ideaId, $changes)->assertStatus(403);
+        $this->assertSame($idea->title, $ideas->find($ideaId)->title);
+
+        $users->setAdminLevel($otherUser, 1);
+        $this->withSession($session)->post('action/editidea/' . $ideaId, $changes)
+            ->assertRedirectTo(site_url('idea/' . $ideaId));
+        $this->assertSame('Updated by a moderator', $ideas->find($ideaId)->title);
+    }
+
+    public function testIdeaEditRejectsInvalidAndStaleChanges(): void
+    {
+        $ideas = model(IdeaModel::class);
+        $ideaId = $ideas->addIdea('Existing idea title', 'Older description.', $this->userId, $this->catId);
+        $idea = $ideas->getIdea($ideaId);
+        $changes = [
+            'version' => IdeaModel::textVersion($idea),
+            'title' => 'Revised idea title',
+            'description' => $idea->content,
+        ];
+
+        $this->withSession($this->session())->post('action/editidea/' . $ideaId, ['title' => 'Short'] + $changes)
+            ->assertRedirectTo(site_url('editidea/' . $ideaId));
+        $this->withSession($this->session())->post('action/editidea/' . $ideaId, ['description' => '<p>Too short.</p>'] + $changes)
+            ->assertRedirectTo(site_url('editidea/' . $ideaId));
+        $this->assertSame($idea->title, $ideas->find($ideaId)->title);
+        $this->assertSame($idea->content, $ideas->find($ideaId)->content);
+
+        $this->withSession($this->session())->post('action/editidea/' . $ideaId, $changes)
+            ->assertRedirectTo(site_url('idea/' . $ideaId));
+        $this->assertSame($idea->content, $ideas->find($ideaId)->content);
+
+        $this->withSession($this->session())->post('action/editidea/' . $ideaId, ['title' => 'A stale version of the title'] + $changes)
+            ->assertRedirectTo(site_url('editidea/' . $ideaId));
+        $this->assertSame('Revised idea title', $ideas->find($ideaId)->title);
+    }
+
     public function testCommentIncrementsCount(): void
     {
         $ideaId = model(IdeaModel::class)->addIdea('Commentable idea here', 'a long enough description', $this->userId, $this->catId);

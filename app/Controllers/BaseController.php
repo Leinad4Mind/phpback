@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\CategoryModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
+use App\Models\UserModel;
 use CodeIgniter\Controller;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -125,6 +126,24 @@ abstract class BaseController extends Controller
     protected function render(string $view, array $data): string
     {
         return view($view, $data);
+    }
+
+    protected function canEditIdea(object $idea): bool
+    {
+        $userId = current_user_id();
+        if (! is_logged_in() || $userId === null) {
+            return false;
+        }
+
+        $user = model(UserModel::class)->findUser($userId);
+        if ($user === null) {
+            return false;
+        }
+
+        $ban = (int) $user->banned;
+
+        return $ban !== -1 && $ban <= (int) date('Ymd')
+            && ($userId === (int) $idea->authorid || (int) $user->isadmin >= 1);
     }
 
     /**

@@ -111,6 +111,16 @@ try {
     $ideaLink = '~href="[^"]*/idea/([0-9]+)[^"]*"[^>]*>\s*' . preg_quote($title, '~') . '\s*</a>~';
     $ideaId = (int) find($ideaLink, $user->get($user->redirectPath), 'Created idea missing from the profile.');
     $ideaPath = '/idea/' . $ideaId;
+    $editForm = $user->get('/editidea/' . $ideaId);
+    $version = find('/name="version" value="([^"]+)"/', $editForm, 'Idea edit form is missing its version.');
+    $updatedTitle = 'Add configurable keyboard shortcuts';
+    $updatedDescription = 'Please let members configure their own keyboard shortcuts.';
+    $user->post('/action/editidea/' . $ideaId, [
+        'version' => $version,
+        'title' => $updatedTitle,
+        'description' => $updatedDescription,
+    ]);
+    check($user->redirectPath === $ideaPath, 'The edit did not return to the idea.');
 
     $admin->get($ideaPath);
     $admin->post('/adminaction/approveidea', ['id' => $ideaId]);
@@ -119,7 +129,7 @@ try {
     check($status['success'] && $status['newStatus'] === 'planned', 'The idea status did not change.');
 
     $idea = $user->get($ideaPath);
-    check(str_contains($idea, 'Please add keyboard shortcuts for common actions.'), 'The idea description is missing.');
+    check(str_contains($idea, $updatedTitle) && str_contains($idea, $updatedDescription), 'The edited text is missing.');
     check(str_contains($idea, 'usability'), 'The idea tag is missing.');
     $attachmentPath = find('~href="[^"]*(/download/attachment/[0-9]+)"~', $idea, 'Attachment link not found.');
     check($user->get($attachmentPath) === $image, 'Attachment download did not match the upload.');
