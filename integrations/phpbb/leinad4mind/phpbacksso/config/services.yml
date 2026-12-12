@@ -1,0 +1,13 @@
+services:
+    leinad4mind.phpbacksso.bridge:
+        class: leinad4mind\phpbacksso\controller\bridge
+        arguments:
+            - '@config'
+            - '@controller.helper'
+            - '@dbal.conn'
+            - '@request'
+            - '@user'
+            - '%core.table_prefix%'
+            - '%core.php_ext%'
+        tags:
+            - { name: event.listener }

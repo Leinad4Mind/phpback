@@ -1,0 +1,19 @@
+{
+  "name": "leinad4mind/phpbacksso",
+  "type": "phpbb-extension",
+  "description": "Use a phpBB account to sign in to PHPBack.",
+  "version": "1.0.0",
+  "license": "GPL-2.0-only",
+  "authors": [
+    { "name": "PHPBack contributors" }
+  ],
+  "require": {
+    "php": ">=8.2"
+  },
+  "extra": {
+    "display-name": "PHPBack sign-in",
+    "soft-require": {
+      "phpbb/phpbb": ">=3.3.19,<4.0"
+    }
+  }
+}

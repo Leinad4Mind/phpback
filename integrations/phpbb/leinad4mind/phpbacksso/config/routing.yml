@@ -1,0 +1,14 @@
+leinad4mind_phpbacksso_authorize:
+    path: /phpback/authorize
+    methods: [GET]
+    defaults: { _controller: leinad4mind.phpbacksso.bridge:authorize }
+
+leinad4mind_phpbacksso_resume:
+    path: /phpback/resume
+    methods: [GET]
+    defaults: { _controller: leinad4mind.phpbacksso.bridge:resume }
+
+leinad4mind_phpbacksso_exchange:
+    path: /phpback/exchange
+    methods: [POST]
+    defaults: { _controller: leinad4mind.phpbacksso.bridge:exchange }
