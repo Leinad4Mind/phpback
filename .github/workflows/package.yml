@@ -3,7 +3,7 @@ name: Distribution packages
 on:
   pull_request:
   push:
-    branches: ['release/v*']
+    branches: [master, ci4-migration, 'release/v*']
     tags: ['v*']
   release:
     types: [published]
@@ -60,6 +60,7 @@ jobs:
           echo "reuse_image=$reuse_image" >> "$GITHUB_OUTPUT"
 
   frontend:
+    name: Frontend
     needs: target
     runs-on: ubuntu-latest
     env:
@@ -74,8 +75,20 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Typecheck frontend
+        if: env.RELEASE_TAG == ''
+        run: npm run typecheck
+      - name: Run frontend tests (Vitest)
+        if: env.RELEASE_TAG == ''
+        run: npm test
       - run: npm run build
+      - name: Verify the frontend build output
+        if: env.RELEASE_TAG == ''
+        run: |
+          test -f public/dist/.vite/manifest.json
+          test -z "$(git ls-files public/dist)"
       - name: Pack compiled frontend assets
+        if: github.event_name != 'push' || env.RELEASE_TAG != ''
         run: |
           version="${RELEASE_TAG#v}"
           node scripts/package-frontend.mjs "${version:-0.0.0}" "$GITHUB_REPOSITORY" build/frontend
@@ -83,6 +96,7 @@ jobs:
           mv "build/$archive" build/phpback-assets.tgz
           tar -tzf build/phpback-assets.tgz | grep -Fx package/dist/.vite/manifest.json
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push' || env.RELEASE_TAG != ''
         with:
           name: phpback-assets
           path: build/phpback-assets.tgz
@@ -133,6 +147,7 @@ jobs:
 
   package:
     needs: [target, frontend]
+    if: github.event_name != 'push' || needs.target.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -235,6 +250,7 @@ jobs:
     needs: [target, image, pin-chart]
     if: |
       !cancelled() && needs.target.result == 'success' &&
+      (github.event_name != 'push' || needs.target.outputs.tag != '') &&
       ((needs.target.outputs.tag == '' && needs.pin-chart.result == 'skipped') ||
        needs.pin-chart.result == 'success')
     runs-on: ubuntu-latest
