@@ -15,10 +15,11 @@
         ['id' => 'admin', 'label' => $lang['label_admin_management'] ?? 'Admin Management'],
         ['id' => 'categories', 'label' => $lang['label_categories'] ?? 'Categories'],
     ],
+    'initialTab' => $systemTab,
 ]), 'attr') ?>"></div>
 
 <!-- General Settings Tab -->
-<div id="general-panel" class="system-panel block">
+<div id="general-panel" class="system-panel <?= $systemTab === 'general' ? 'block' : 'hidden' ?>">
     <form role="form" method="post" action="<?= base_url('adminaction/editsettings') ?>" class="space-y-6">
         <?= csrf_field() ?>
 
@@ -158,7 +159,7 @@
 </div>
 
 <!-- Categories Tab -->
-<div id="categories-panel" class="system-panel hidden">
+<div id="categories-panel" class="system-panel <?= $systemTab === 'categories' ? 'block' : 'hidden' ?>">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
         
         <div class="space-y-8">

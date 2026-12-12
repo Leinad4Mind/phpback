@@ -13,6 +13,8 @@ use App\Models\UserModel;
 
 class Adminaction extends BaseController
 {
+    private const CATEGORIES_TAB_URL = 'admin/system?tab=categories';
+
     /**
      * Admin login (public POST). Rejects non-admins; the privileged routes
      * are additionally gated by the admin filter.
@@ -163,7 +165,7 @@ class Adminaction extends BaseController
         $name        = trim((string) $this->request->getPost('name'));
         $description = (string) $this->request->getPost('description');
         if ($name === '') {
-            return redirect()->to('admin/system');
+            return redirect()->to(self::CATEGORIES_TAB_URL);
         }
 
         $categories = model(CategoryModel::class);
@@ -176,7 +178,7 @@ class Adminaction extends BaseController
             $this->log("'{$name}'" . $this->lang('log_category_created'));
         }
 
-        return redirect()->to('admin/system');
+        return redirect()->to(self::CATEGORIES_TAB_URL);
     }
 
     public function updatecategories()
@@ -202,7 +204,7 @@ class Adminaction extends BaseController
             }
         }
 
-        return redirect()->to('admin/system');
+        return redirect()->to(self::CATEGORIES_TAB_URL);
     }
 
     public function deletecategory()
@@ -219,7 +221,7 @@ class Adminaction extends BaseController
         model(CategoryModel::class)->delete($id);
         $this->log(str_replace('%s', "#{$id}", (string) $this->lang('log_category_deleted')));
 
-        return redirect()->to('admin/system');
+        return redirect()->to(self::CATEGORIES_TAB_URL);
     }
 
     /* ------------------------------------------------------------------ */

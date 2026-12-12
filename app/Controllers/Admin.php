@@ -116,6 +116,7 @@ class Admin extends BaseController
         $settings = model(SettingModel::class);
         $data     = $this->adminData();
         $data['active'] = 'system';
+        $data['systemTab'] = $this->request->getGet('tab') === 'categories' ? 'categories' : 'general';
 
         $data['settings']    = $settings->all();
         $data['adminusers']  = model(UserModel::class)->getAdmins();

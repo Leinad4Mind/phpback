@@ -100,6 +100,43 @@ final class AdminTest extends CIUnitTestCase
         $result->assertRedirectTo(site_url('admin/index/noadmin'));
     }
 
+    public function testCategoryActionsReturnToTheCategoriesTab(): void
+    {
+        $categoriesPage = 'admin/system?tab=categories';
+        $expectedRedirect = site_url('admin/system') . '?tab=categories';
+        $session = $this->adminSession();
+        $categories = model(CategoryModel::class);
+
+        $this->withSession($session)->post('adminaction/addcategory', [
+            'name'        => 'Roadmap',
+            'description' => 'New category details',
+        ])->assertRedirectTo($expectedRedirect);
+        $id = $categories->idByName('Roadmap');
+        $this->assertGreaterThan(0, $id);
+
+        $this->withSession($session)->post('adminaction/updatecategories', [
+            'category-' . $id    => 'Roadmap',
+            'description-' . $id => 'Updated category details',
+        ])->assertRedirectTo($expectedRedirect);
+
+        $page = $this->withSession($session)->get($categoriesPage);
+        $page->assertOK();
+        $page->assertSee('Updated category details');
+        $document = new DOMDocument();
+        $document->loadHTML($page->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame('system-panel block', $document->getElementById('categories-panel')?->getAttribute('class'));
+        $this->assertSame('system-panel hidden', $document->getElementById('general-panel')?->getAttribute('class'));
+
+        $this->withSession($session)->post('adminaction/deletecategory', ['catid' => $id])
+            ->assertRedirectTo($expectedRedirect);
+        $this->assertNull($categories->find($id));
+
+        $defaultPage = $this->withSession($session)->get('admin/system');
+        $defaultPage->assertOK();
+        $document->loadHTML($defaultPage->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame('system-panel block', $document->getElementById('general-panel')?->getAttribute('class'));
+    }
+
     public function testApproveIdeaChangesStatus(): void
     {
         $catId  = model(CategoryModel::class)->addCategory('C', 'd');
