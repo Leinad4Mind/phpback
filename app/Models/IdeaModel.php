@@ -276,29 +276,31 @@ class IdeaModel extends Model
     /**
      * Approves a 'new' idea (-> considered).
      */
-    public function approve(int $id): void
+    public function approve(int $id): bool
     {
-        $this->changeStatus($id, 'considered');
+        return $this->changeStatus($id, 'considered');
     }
 
     /**
      * Changes an idea's status, restoring spent votes when it becomes
      * completed/declined and keeping the category counter in sync.
      */
-    public function changeStatus(int $id, string $newStatus): void
+    public function changeStatus(int $id, string $newStatus): bool
     {
         if (! in_array($newStatus, self::STATUSES, true)) {
-            return;
+            return false;
         }
 
         $idea = $this->find($id);
-        if ($idea === null) {
-            return;
+        if ($idea === null || $idea->status === $newStatus || ! $this->db->transStart()) {
+            return false;
         }
 
         $oldStatus = $idea->status;
-        if ($oldStatus === $newStatus) {
-            return;
+        if (! $this->where('status', $oldStatus)->update($id, ['status' => $newStatus])
+            || $this->db->affectedRows() !== 1) {
+            $this->db->transComplete();
+            return false;
         }
 
         if ($newStatus === 'completed' || $newStatus === 'declined') {
@@ -314,7 +316,7 @@ class IdeaModel extends Model
             model(CategoryModel::class)->adjustCount((int) $idea->categoryid, +1);
         }
 
-        $this->update($id, ['status' => $newStatus]);
+        return $this->db->transComplete();
     }
 
     /**
@@ -345,6 +347,7 @@ class IdeaModel extends Model
         // MySQL/MariaDB upgrade compatibility with the signed legacy ids).
         $this->db->table('idea_tags')->where('idea_id', $id)->delete();
         $this->db->table('attachments')->where('idea_id', $id)->delete();
+        model(IdeaFollowerModel::class, false, $this->db)->deleteForIdea($id);
 
         $this->delete($id);
     }

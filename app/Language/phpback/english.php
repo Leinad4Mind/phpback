@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'label_follow_idea' => 'Follow idea',
+    'label_unfollow_idea' => 'Unfollow idea',
+    'text_follow_idea' => 'Get email updates about status changes and team replies.',
+    'mail_idea_status_subject' => 'An idea changed status',
+    'mail_idea_status_body' => 'The idea “%1$s” is now %2$s. Open it at %3$s',
+    'mail_idea_team_reply_subject' => 'The team replied to an idea',
+    'mail_idea_team_reply_body' => 'A team member replied to “%1$s”. Read the discussion at %2$s',
     'label_delete_account' => 'Delete account',
     'label_deleted_account' => 'Deleted account',
     'text_confirm_delete_account' => 'Permanently delete %s (#%d)? Published ideas, comments and votes will be kept.',

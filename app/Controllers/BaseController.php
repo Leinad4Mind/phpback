@@ -188,7 +188,7 @@ abstract class BaseController extends Controller
         $this->response->deleteCookie('phpback_remember', '', '/');
     }
 
-    protected function sendMail(string $message, string $subject, string $recipients): bool
+    protected function sendMail(string $message, string $subject, string $recipients, bool $blindCopy = false): bool
     {
         if ($recipients === '') {
             return false;
@@ -198,9 +198,14 @@ abstract class BaseController extends Controller
         $from     = (string) ($settings->get('mainmail') ?: 'noreply@example.com');
 
         $email = service('email');
+        $email->clear();
         $email->initialize($settings->emailConfig());
         $email->setFrom($from, 'PHPBack');
-        $email->setTo($recipients);
+        if ($blindCopy) {
+            $email->setBCC($recipients);
+        } else {
+            $email->setTo($recipients);
+        }
         $email->setSubject($subject);
         $email->setMessage($message);
 

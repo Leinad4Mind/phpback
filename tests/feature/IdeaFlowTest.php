@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CategoryModel;
 use App\Models\CommentModel;
 use App\Models\IdeaModel;
+use App\Models\IdeaFollowerModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
 use App\Models\UserModel;
@@ -12,6 +13,8 @@ use App\Models\VoteModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
+use CodeIgniter\Email\Email;
+use Config\Services;
 
 /**
  * @internal
@@ -43,6 +46,52 @@ final class IdeaFlowTest extends CIUnitTestCase
     private function session(): array
     {
         return ['isLoggedIn' => true, 'userid' => $this->userId, 'username' => 'U', 'email' => 'u@example.com', 'isadmin' => 0, 'role_id' => 2];
+    }
+
+    public function testFollowingAnIdeaSendsStatusAndTeamReplyEmailsWithoutSpendingVotes(): void
+    {
+        $idea = model(IdeaModel::class)->addIdea('Follow this idea', 'A description long enough for an idea.', $this->userId, $this->catId);
+        $route = 'action/follow-idea/' . $idea;
+        $followers = model(IdeaFollowerModel::class);
+        $mail = $this->createMock(Email::class);
+        $recipients = [];
+        $mail->expects($this->exactly(2))->method('setBCC')->willReturnCallback(static function (string $addresses) use (&$recipients, $mail) {
+            $recipients[] = $addresses;
+            return $mail;
+        });
+        $mail->expects($this->never())->method('setTo');
+        $subjects = [];
+        $mail->expects($this->exactly(2))->method('setSubject')->willReturnCallback(static function (string $subject) use (&$subjects, $mail) {
+            $subjects[] = $subject;
+            return $mail;
+        });
+        $mail->expects($this->exactly(2))->method('send')->willReturn(true);
+        Services::injectMock('email', $mail);
+
+        $this->post($route, ['follow' => '1'])->assertRedirectTo(site_url('login'));
+        $this->withSession($this->session())->get('idea/' . $idea)->assertSee('Follow idea', 'button');
+        foreach (['1', '1'] as $value) {
+            $this->withSession($this->session())->post($route, ['follow' => $value])->assertRedirect();
+        }
+        $this->assertSame(1, $followers->where('idea_id', $idea)->countAllResults());
+        $this->assertSame(10, (int) model(UserModel::class)->find($this->userId)->votes);
+        $this->assertSame(0, (int) model(IdeaModel::class)->find($idea)->votes);
+        $this->withSession($this->session())->get('idea/' . $idea)->assertSee('Unfollow idea', 'button');
+
+        $admin = ['userid' => UserModel::FOUNDER_ID, 'username' => 'Founder'] + $this->session();
+        $this->withSession($admin)->post('adminaction/approveidea', ['id' => $idea]);
+        $this->withSession($admin)->post('adminaction/ideastatus', ['id' => $idea, 'status' => 'considered']);
+
+        $member = model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+        $this->withSession(['userid' => (int) $member] + $this->session())
+            ->post('action/comment', ['idea_id' => $idea, 'content' => 'A response from a member']);
+        $this->withSession($admin)->post('action/comment', ['idea_id' => $idea, 'content' => 'A response from the team']);
+        $this->assertSame(['An idea changed status', 'The team replied to an idea'], $subjects);
+        $this->assertSame(['u@example.com', 'member@example.com, u@example.com'], $recipients);
+
+        $this->withSession($this->session())->post($route, ['follow' => '0'])->assertRedirect();
+        $this->assertFalse($followers->isFollowing($idea, $this->userId));
+        $this->withSession($admin)->post('adminaction/ideastatus', ['id' => $idea, 'status' => 'planned']);
     }
 
     public function testNewIdeaSavesTags(): void

@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'label_follow_idea' => 'Seguir ideia',
+    'label_unfollow_idea' => 'Deixar de seguir',
+    'text_follow_idea' => 'Receba avisos por e-mail sobre mudanças de status e respostas da equipe.',
+    'mail_idea_status_subject' => 'Uma ideia mudou de status',
+    'mail_idea_status_body' => 'A ideia “%1$s” agora está com o status “%2$s”. Abra a ideia em %3$s',
+    'mail_idea_team_reply_subject' => 'A equipe respondeu a uma ideia',
+    'mail_idea_team_reply_body' => 'A equipe respondeu à ideia “%1$s”. Leia a discussão em %2$s',
     'label_delete_account' => 'Excluir conta',
     'label_deleted_account' => 'Conta excluída',
     'text_confirm_delete_account' => 'Excluir permanentemente a conta de %s (#%d)? As ideias, os comentários e os votos já publicados serão mantidos.',

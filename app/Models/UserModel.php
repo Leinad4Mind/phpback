@@ -167,6 +167,7 @@ class UserModel extends Model
         $removed = $this->delete($id) && $this->db->affectedRows() === 1;
         if ($removed) {
             model(RememberTokenModel::class, false, $this->db)->clearForUser($id);
+            model(IdeaFollowerModel::class, false, $this->db)->deleteForUser($id);
         }
 
         return $this->db->transComplete() && $removed;

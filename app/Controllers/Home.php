@@ -6,6 +6,7 @@ use App\Models\AttachmentModel;
 use App\Models\CategoryModel;
 use App\Models\CommentModel;
 use App\Models\IdeaModel;
+use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
@@ -150,6 +151,10 @@ class Home extends BaseController
         $data['attachments'] = model(AttachmentModel::class)->forIdea((int) $id);
         $data['userVote']    = is_logged_in() ? model(VoteModel::class)->forUserAndIdea(current_user_id(), (int) $id) : null;
         $data['canEditIdea'] = $this->canEditIdea($idea);
+        $followers = model(IdeaFollowerModel::class);
+        $data['isFollowingIdea'] = is_logged_in() && $followers->isAvailable()
+            ? $followers->isFollowing((int) $idea->id, current_user_id())
+            : null;
 
         return $this->render('home/view_idea', $data);
     }

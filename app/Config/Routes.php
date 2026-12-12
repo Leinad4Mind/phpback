@@ -92,6 +92,7 @@ $routes->group('action', ['filter' => 'login'], static function (RouteCollection
     $routes->post('logout', 'Action::logout');
     $routes->post('vote', 'Action::vote');
     $routes->post('unvote', 'Action::unvote');
+    $routes->post('follow-idea/(:num)', 'Action::followIdea/$1');
     $routes->post('changepassword', 'Action::changepassword');
     $routes->post('newidea', 'Action::newidea');
     $routes->post('editidea/(:num)', 'Action::editIdea/$1');

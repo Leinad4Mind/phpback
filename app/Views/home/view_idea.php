@@ -29,6 +29,9 @@
 <?php if (session('ideaEditSaved')): ?>
     <p role="status" class="mb-6 rounded-md border bg-muted p-3 text-sm"><?= esc($lang['message_idea_updated']) ?></p>
 <?php endif; ?>
+<?php if (session('ideaFollowError')): ?>
+    <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"><?= esc($lang['error_request_failed']) ?></p>
+<?php endif; ?>
 
 <div class="bg-card text-card-foreground rounded-lg border shadow-sm p-6 mb-8">
     <div class="flex flex-col sm:flex-row gap-6">
@@ -71,7 +74,22 @@
         <div class="flex-1">
             <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <h1 class="min-w-0 break-words text-2xl font-bold"><?= esc($idea->title) ?></h1>
-                <?php if ($canEditIdea): ?>
+                <?php if ($canEditIdea || $isFollowingIdea !== null): ?>
+                <div class="flex flex-wrap gap-2">
+                    <?php if ($isFollowingIdea !== null): ?>
+                        <form method="post" action="<?= esc(site_url('action/follow-idea/' . $idea->id), 'attr') ?>">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="follow" value="<?= $isFollowingIdea ? '0' : '1' ?>">
+                            <button type="submit" title="<?= esc($lang['text_follow_idea'], 'attr') ?>"
+                                class="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
+                                <svg class="size-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>
+                                </svg>
+                                <?= esc($lang[$isFollowingIdea ? 'label_unfollow_idea' : 'label_follow_idea']) ?>
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                    <?php if ($canEditIdea): ?>
                     <a href="<?= esc(site_url('editidea/' . $idea->id), 'attr') ?>"
                         class="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
                         <svg class="size-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
@@ -79,6 +97,8 @@
                         </svg>
                         <?= esc($lang['label_edit_idea']) ?>
                     </a>
+                    <?php endif; ?>
+                </div>
                 <?php endif; ?>
             </div>
             

@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'label_follow_idea' => 'Seguir ideia',
+    'label_unfollow_idea' => 'Deixar de seguir',
+    'text_follow_idea' => 'Recebe avisos por email sobre mudanças de estado e respostas da equipa.',
+    'mail_idea_status_subject' => 'Uma ideia mudou de estado',
+    'mail_idea_status_body' => 'A ideia «%1$s» está agora no estado «%2$s». Abre a ideia em %3$s',
+    'mail_idea_team_reply_subject' => 'A equipa respondeu a uma ideia',
+    'mail_idea_team_reply_body' => 'A equipa respondeu à ideia «%1$s». Lê a discussão em %2$s',
     'label_delete_account' => 'Apagar conta',
     'label_deleted_account' => 'Conta apagada',
     'text_confirm_delete_account' => 'Apagar definitivamente a conta de %s (#%d)? As ideias, os comentários e os votos já publicados serão preservados.',

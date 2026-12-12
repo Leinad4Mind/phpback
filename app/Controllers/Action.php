@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\AttachmentModel;
 use App\Models\CommentModel;
 use App\Models\IdeaModel;
+use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
@@ -201,6 +202,25 @@ class Action extends BaseController
         return redirect()->to($back)->with('message', 'passwordchanged');
     }
 
+    public function followIdea($id)
+    {
+        $idea = model(IdeaModel::class)->getIdea((int) $id);
+        if ($idea === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $following = $this->request->getPost('follow');
+        $followers = model(IdeaFollowerModel::class);
+        $redirect = redirect()->to($idea->url);
+        if (! in_array($following, ['0', '1'], true)
+            || ! $followers->isAvailable()
+            || ! $followers->setFollowing((int) $idea->id, current_user_id(), $following === '1')) {
+            return $redirect->with('ideaFollowError', true);
+        }
+
+        return $redirect;
+    }
+
     public function newidea()
     {
         $userId = current_user_id();
@@ -319,6 +339,11 @@ class Action extends BaseController
             return redirect()->to($idea?->url ?? base_url());
         }
 
+        $idea = model(IdeaModel::class)->getIdea($ideaId);
+        if ($idea === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
         $id = model(CommentModel::class)->add($ideaId, $content, $userId);
         model(IdeaModel::class)->adjustComments($ideaId, +1);
         model(LogModel::class)->add(
@@ -328,7 +353,7 @@ class Action extends BaseController
             $ideaId
         );
 
-        $this->notifyCommentParticipants($ideaId);
+        $this->notifyCommentParticipants($idea, $userId);
 
         if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
             $user = model(UserModel::class)->find($userId);
@@ -345,8 +370,7 @@ class Action extends BaseController
             ]);
         }
 
-        $idea = model(IdeaModel::class)->getIdea($ideaId);
-        return redirect()->to($idea?->url ?? base_url());
+        return redirect()->to($idea->url);
     }
 
     public function flag()
@@ -478,26 +502,40 @@ class Action extends BaseController
         $this->sendMail($message, ($this->lang('log_new_idea') ?: 'New idea') . " : {$title}", implode(', ', $emails));
     }
 
-    private function notifyCommentParticipants(int $ideaId): void
+    private function notifyCommentParticipants(object $idea, int $actorId): void
     {
+        $ideaId = (int) $idea->id;
         $users  = model(UserModel::class);
         $emails = [];
         foreach (model(CommentModel::class)->forIdea($ideaId) as $comment) {
             $user = $users->find((int) $comment->userid);
-            if ($user !== null) {
+            if ($user !== null && (int) $user->id !== $actorId && UserModel::activeBanDays($user) === null) {
                 $emails[$user->email] = true;
             }
         }
+
+        if (is_admin(1)) {
+            $followers = model(IdeaFollowerModel::class)->recipientEmails($ideaId, $actorId);
+            foreach ($followers as $address) {
+                $emails[$address] = true;
+            }
+        }
+
         if ($emails === []) {
             return;
         }
 
-        $idea    = model(IdeaModel::class)->getIdea($ideaId);
+        if (is_admin(1)) {
+            $message = sprintf($this->lang('mail_idea_team_reply_body'), $idea->title, $idea->url);
+            $this->sendMail($message, $this->lang('mail_idea_team_reply_subject'), implode(', ', array_keys($emails)), true);
+            return;
+        }
+
         $title   = (string) (model(SettingModel::class)->get('title') ?: 'PHPBack');
         $template = (string) $this->lang('log_new_comment_mail_content');
-        $message  = $template !== '' ? sprintf($template, $title, $idea?->url) : "A new comment was posted on {$title}: " . ($idea?->url ?? '');
+        $message  = $template !== '' ? sprintf($template, $title, $idea->url) : "A new comment was posted on {$title}: {$idea->url}";
 
-        $this->sendMail($message, sprintf((string) ($this->lang('log_commented') ?: 'New comment on #%s'), $ideaId), implode(', ', array_keys($emails)));
+        $this->sendMail($message, sprintf((string) ($this->lang('log_commented') ?: 'New comment on #%s'), $ideaId), implode(', ', array_keys($emails)), true);
     }
 
     private function lang(string $key): string

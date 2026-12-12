@@ -7,6 +7,7 @@ use App\Models\CategoryModel;
 use App\Models\CommentModel;
 use App\Models\FlagModel;
 use App\Models\IdeaModel;
+use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
@@ -136,8 +137,10 @@ class Adminaction extends BaseController
     public function approveidea()
     {
         $id = (int) $this->request->getPost('id');
-        model(IdeaModel::class)->approve($id);
-        $this->log(str_replace('%s', "#{$id}", (string) $this->lang('log_idea_approved')), 'user', null, $id);
+        if (model(IdeaModel::class)->approve($id)) {
+            $this->log(str_replace('%s', "#{$id}", (string) $this->lang('log_idea_approved')), 'user', null, $id);
+            $this->notifyIdeaStatus($id, 'considered');
+        }
 
         return redirect()->to('idea/' . $id);
     }
@@ -147,18 +150,22 @@ class Adminaction extends BaseController
         $id     = (int) $this->request->getPost('id');
         $status = (string) $this->request->getPost('status');
 
-        if (! in_array($status, \App\Models\IdeaModel::STATUSES, true)) {
+        if (! in_array($status, IdeaModel::STATUSES, true)) {
             if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
                 return $this->response->setJSON(['success' => false, 'error' => 'Invalid status']);
             }
             return redirect()->to('idea/' . $id);
         }
 
-        model(\App\Models\IdeaModel::class)->changeStatus($id, $status);
-        $this->log(str_replace(['%s1', '%s2'], ["#{$id}", $status], (string) $this->lang('log_idea_status')), 'user', null, $id);
+        $ideas = model(IdeaModel::class);
+        if ($ideas->changeStatus($id, $status)) {
+            $this->log(str_replace(['%s1', '%s2'], ["#{$id}", $status], (string) $this->lang('log_idea_status')), 'user', null, $id);
+            $this->notifyIdeaStatus($id, $status);
+        }
 
         if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
-            return $this->response->setJSON(['success' => true, 'csrfHash' => csrf_hash(), 'newStatus' => $status]);
+            $currentStatus = $ideas->find($id)?->status;
+            return $this->response->setJSON(['success' => $currentStatus === $status, 'csrfHash' => csrf_hash(), 'newStatus' => $currentStatus]);
         }
 
         return redirect()->back();
@@ -265,6 +272,18 @@ class Adminaction extends BaseController
     private function log(string $content, string $type = 'user', ?int $toid = null, ?int $ideaId = null): void
     {
         model(LogModel::class)->add($content, $type, $toid ?? (current_user_id() ?? 0), $ideaId);
+    }
+
+    private function notifyIdeaStatus(int $ideaId, string $status): void
+    {
+        $recipients = model(IdeaFollowerModel::class)->recipientEmails($ideaId, current_user_id());
+        $idea = model(IdeaModel::class)->getIdea($ideaId);
+        if ($idea === null || $recipients === []) {
+            return;
+        }
+
+        $message = sprintf($this->lang('mail_idea_status_body'), $idea->title, $this->lang('idea_' . $status), $idea->url);
+        $this->sendMail($message, $this->lang('mail_idea_status_subject'), implode(', ', $recipients), true);
     }
 
     private function lang(string $key): string
