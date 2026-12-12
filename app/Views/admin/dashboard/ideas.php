@@ -35,7 +35,7 @@
                     <?php foreach ($newideas as $idea): ?>
                     <tr class="transition-colors <?= $idea->status === 'new' ? 'bg-primary/5 hover:bg-primary/10' : 'bg-background hover:bg-muted/50' ?>">
                         <td class="px-6 py-4 font-medium">
-                            <a href="<?= base_url('idea/' . $idea->id . '/' . url_title((string) $idea->title, '-', true)) ?>" target="_blank" class="hover:underline text-foreground"><?= esc($idea->title) ?></a>
+                            <a href="<?= esc($idea->url, 'attr') ?>" target="_blank" class="hover:underline text-foreground"><?= esc($idea->title) ?></a>
                         </td>
                         <td class="px-6 py-4 text-muted-foreground"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
                         <td class="px-6 py-4 text-muted-foreground"><?= esc($idea->comments) ?></td>
@@ -150,7 +150,7 @@
                                         };
                                         ?>
                                         <span class="inline-block w-2 h-2 rounded-full <?= $statusClass ?>" title="<?= esc($idea->status) ?>"></span>
-                                        <a href="<?= base_url('idea/' . $idea->id . '/' . url_title((string) $idea->title, '-', true)) ?>" target="_blank" class="hover:underline text-foreground line-clamp-1"><?= esc($idea->title) ?></a>
+                                        <a href="<?= esc($idea->url, 'attr') ?>" target="_blank" class="hover:underline text-foreground line-clamp-1"><?= esc($idea->title) ?></a>
                                     </div>
                                 </td>
                                 <td class="px-6 py-4 text-muted-foreground"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>

@@ -90,6 +90,28 @@ if (! function_exists('phpback_logout')) {
     }
 }
 
+if (! function_exists('phpback_slug')) {
+    function phpback_slug(string $name): string
+    {
+        static $transliterator;
+        $transliterator ??= Transliterator::create('Any-Latin; Latin-ASCII');
+
+        $latin = $transliterator?->transliterate($name);
+        $slug = url_title(is_string($latin) ? $latin : $name, '-', true);
+
+        return trim(preg_replace('/[^a-z0-9_-]/', '', $slug), '-');
+    }
+}
+
+if (! function_exists('phpback_named_url')) {
+    function phpback_named_url(string $path, string $name): string
+    {
+        $slug = phpback_slug($name);
+
+        return base_url($slug === '' ? $path : $path . '/' . $slug);
+    }
+}
+
 if (! function_exists('link_idea_logs')) {
     /**
      * Safely escapes log content and links the idea if idea_id is present.

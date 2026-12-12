@@ -59,6 +59,38 @@ final class HomeTest extends CIUnitTestCase
         $result->assertSee('Dark mode toggle please');
     }
 
+    public function testPublicLinksUseAsciiSlugsAndAcceptExistingUnicodeSlugs(): void
+    {
+        $profileName = 'Inês Martins';
+        $categoryName = 'Moderação';
+        $ideaTitle = 'Pré-visualizar sugestões';
+        $userId = (int) model(UserModel::class)->createUser($profileName, 'ines@example.com', 'secret123', 10);
+        $categoryId = model(CategoryModel::class)->addCategory($categoryName, 'Description');
+        $ideas = model(IdeaModel::class);
+        $ideaId = $ideas->addIdea($ideaTitle, 'A description long enough for an idea.', $userId, $categoryId);
+        $ideas->approve($ideaId);
+
+        foreach ([
+            'profile/' . $userId => [$profileName, 'ines-martins'],
+            'category/' . $categoryId => [$categoryName, 'moderacao'],
+            'idea/' . $ideaId => [$ideaTitle, 'pre-visualizar-sugestoes'],
+        ] as $route => [$name, $asciiSlug]) {
+            $legacySlug = rawurlencode(url_title($name, '-', true));
+            foreach ([$asciiSlug, $legacySlug] as $slug) {
+                $result = $this->get($route . '/' . $slug);
+                $result->assertOK();
+                $result->assertSee($name);
+            }
+        }
+
+        $homepage = html_entity_decode($this->get('/')->getBody());
+        $this->assertStringContainsString('/idea/' . $ideaId . '/pre-visualizar-sugestoes', $homepage);
+        $this->assertStringContainsString('/category/' . $categoryId . '/moderacao', $homepage);
+
+        $idea = html_entity_decode($this->get('idea/' . $ideaId)->getBody());
+        $this->assertStringContainsString('/profile/' . $userId . '/ines-martins', $idea);
+    }
+
     public function testIdeaPageShowsTagsAndAttachments(): void
     {
         $tags = model(TagModel::class);

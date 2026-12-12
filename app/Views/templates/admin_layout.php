@@ -65,7 +65,7 @@ $navData = ['adminLinks' => $adminLinks, 'active' => $active];
 
                     <div data-vue-component="UserDropdownIsland" data-props="<?= esc(json_encode([
                         'username' => current_username(),
-                        'profileUrl' => base_url('profile/' . current_user_id() . '/' . url_title((string) current_username(), '-', true)),
+                        'profileUrl' => phpback_named_url('profile/' . current_user_id(), (string) current_username()),
                         'isAdmin' => true,
                         'adminUrl' => base_url(),
                         'logoutUrl' => base_url('action/logout'),

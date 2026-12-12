@@ -81,7 +81,8 @@ class App extends BaseConfig
     | DO NOT CHANGE THIS UNLESS YOU FULLY UNDERSTAND THE REPERCUSSIONS!!
     |
     */
-    public string $permittedURIChars = 'a-z 0-9~%.:_\-';
+    // Accept Unicode letters, combining marks and numbers in existing links.
+    public string $permittedURIChars = '\p{L}\p{M}\p{N} ~%.:_\-';
 
     /**
      * --------------------------------------------------------------------------

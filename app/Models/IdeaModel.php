@@ -23,8 +23,8 @@ class IdeaModel extends Model
             return null;
         }
 
-        $idea->parsedTitle = url_title($idea->title, '-', true);
-        $idea->url         = base_url('idea/' . $idea->id . '/' . $idea->parsedTitle);
+        $idea->parsedTitle = phpback_slug($idea->title);
+        $idea->url         = base_url(rtrim('idea/' . $idea->id . '/' . $idea->parsedTitle, '/'));
 
         return $idea;
     }
