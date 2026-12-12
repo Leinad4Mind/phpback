@@ -77,8 +77,11 @@
             <?php if (($user->google_id ?? null) !== null): ?>
                 <p class="text-sm"><?= esc($lang['message_google_linked']) ?></p>
             <?php else: ?>
-                <form method="post" action="<?= esc(site_url('auth/google/link'), 'attr') ?>">
+                <form method="post" action="<?= esc(site_url('auth/google/link'), 'attr') ?>" class="space-y-3">
                     <?= csrf_field() ?>
+                    <?php if ((int) $user->isadmin > 0): ?>
+                        <?= view('components/local_password_confirmation', ['inputId' => 'GoogleLinkPassword', 'lang' => $lang], ['saveData' => false]) ?>
+                    <?php endif; ?>
                     <button type="submit" class="h-9 rounded-md border border-input px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         <?= esc($lang['label_google_link']) ?>
                     </button>
@@ -88,24 +91,40 @@
     <?php endif; ?>
 
     <?php if ($phpbbMessage = session()->getFlashdata('phpbbSsoMessage')): ?>
-        <p role="<?= $phpbbMessage === 'message_phpbb_linked' ? 'status' : 'alert' ?>" class="mb-4 rounded-md border bg-muted p-3 text-sm">
+        <p role="<?= str_starts_with($phpbbMessage, 'message_') ? 'status' : 'alert' ?>" class="mb-4 rounded-md border bg-muted p-3 text-sm">
             <?= esc($lang[$phpbbMessage] ?? $lang['error_phpbb_login']) ?>
         </p>
     <?php endif; ?>
-    <?php if (! empty($phpbbEnabled)): ?>
+    <?php if (! empty($phpbbEnabled) || ($user->phpbb_user_id ?? null) !== null): ?>
         <div class="mb-6 border-b pb-4">
             <?php if (($user->phpbb_user_id ?? null) !== null): ?>
                 <p class="text-sm"><?= esc($lang['message_phpbb_linked']) ?></p>
+                <?php if (\App\Models\UserModel::hasPassword($user)): ?>
+                    <form method="post" action="<?= esc(site_url('auth/phpbb/unlink'), 'attr') ?>" class="mt-3 space-y-3">
+                        <?= csrf_field() ?>
+                        <?= view('components/local_password_confirmation', ['inputId' => 'PhpbbUnlinkPassword', 'lang' => $lang], ['saveData' => false]) ?>
+                        <button type="submit" class="h-9 rounded-md border border-input px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            <?= esc($lang['label_phpbb_unlink']) ?>
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <p class="mt-2 text-sm text-muted-foreground"><?= esc($lang['text_phpbb_password_before_unlink']) ?></p>
+                <?php endif; ?>
             <?php elseif (! empty($phpbbPending)): ?>
                 <p class="mb-3 text-sm"><?= esc(sprintf($lang['text_phpbb_confirm_link'], $phpbbPending['name'])) ?></p>
-                <form method="post" action="<?= esc(site_url('auth/phpbb/confirm-link'), 'attr') ?>" class="flex flex-wrap gap-3">
+                <form method="post" action="<?= esc(site_url('auth/phpbb/confirm-link'), 'attr') ?>" class="space-y-3">
                     <?= csrf_field() ?>
-                    <button type="submit" class="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        <?= esc($lang['label_phpbb_link']) ?>
-                    </button>
-                    <button type="submit" name="cancel" value="1" class="h-9 rounded-md border border-input px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        <?= esc($lang['label_cancel']) ?>
-                    </button>
+                    <?php if ((int) $user->isadmin > 0): ?>
+                        <?= view('components/local_password_confirmation', ['inputId' => 'PhpbbLinkPassword', 'lang' => $lang], ['saveData' => false]) ?>
+                    <?php endif; ?>
+                    <div class="flex flex-wrap gap-3">
+                        <button type="submit" class="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            <?= esc($lang['label_phpbb_link']) ?>
+                        </button>
+                        <button type="submit" name="cancel" value="1" formnovalidate class="h-9 rounded-md border border-input px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            <?= esc($lang['label_cancel']) ?>
+                        </button>
+                    </div>
                 </form>
             <?php else: ?>
                 <form method="post" action="<?= esc(site_url('auth/phpbb/link'), 'attr') ?>">

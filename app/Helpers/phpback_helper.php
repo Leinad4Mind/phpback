@@ -67,12 +67,14 @@ if (! function_exists('phpback_login')) {
 
 if (! function_exists('phpback_auth_stamp')) {
     /**
-     * Fingerprint of the account's password hash. It changes with the
-     * password, which ends every session opened with the old one.
+     * The password hash and session version invalidate earlier sessions
+     * when credentials are changed or a sign-in method is revoked.
      */
     function phpback_auth_stamp(object $user): string
     {
-        return hash('sha256', 'phpback-session|' . $user->pass);
+        $version = $user->auth_version ?? null;
+
+        return hash('sha256', 'phpback-session|' . $user->pass . ($version === null ? '' : '|' . $version));
     }
 }
 
@@ -85,6 +87,9 @@ if (! function_exists('phpback_session_current')) {
     {
         $stamp = session()->get('auth_stamp');
         if (! is_string($stamp)) {
+            if (($user->auth_version ?? null) !== null) {
+                return false;
+            }
             session()->set('auth_stamp', phpback_auth_stamp($user));
 
             return true;

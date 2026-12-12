@@ -220,6 +220,17 @@ final class GoogleAuthTest extends CIUnitTestCase
         $this->assertSame(0, (int) $user->isadmin);
     }
 
+    public function testAdministratorNeedsLocalPasswordToStartLinkingGoogle(): void
+    {
+        $this->enableGoogle();
+        $id = (int) model(UserModel::class)->createUser('Admin', 'admin@example.com', 'secret123', 10, 3);
+        $session = ['isLoggedIn' => true, 'userid' => $id];
+        $this->withSession($session)->post('auth/google/link')
+            ->assertSessionHas('googleLinkMessage', 'error_confirm_local_password');
+        $this->withSession($session)->post('auth/google/link', ['current_password' => 'secret123'])->assertRedirect();
+        $this->assertTrue(session()->get('oauth2_reauthenticated'));
+    }
+
     public function testCallbackRejectsUnverifiedEmail(): void
     {
         $this->enableGoogle();

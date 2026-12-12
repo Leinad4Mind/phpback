@@ -59,6 +59,7 @@ $routes->get('auth/phpbb', 'PhpbbAuth::login');
 $routes->get('auth/phpbb/callback', 'PhpbbAuth::callback');
 $routes->post('auth/phpbb/link', 'PhpbbAuth::link', ['filter' => 'login']);
 $routes->post('auth/phpbb/confirm-link', 'PhpbbAuth::confirmLink', ['filter' => 'login']);
+$routes->post('auth/phpbb/unlink', 'PhpbbAuth::unlink', ['filter' => 'login']);
 
 /*
  * -------------------------------------------------------------------------

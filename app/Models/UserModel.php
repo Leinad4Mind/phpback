@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Model;
 
 class UserModel extends Model
@@ -52,7 +53,7 @@ class UserModel extends Model
 
     public function connectGoogle(object $user, string $googleId): bool
     {
-        $updated = $this->builder()->where('id', (int) $user->id)->where('pass', $user->pass)
+        $updated = $this->currentCredentialRow($user)
             ->where('google_id', null)->update(['google_id' => $googleId]);
 
         return $updated && $this->db->affectedRows() === 1;
@@ -98,12 +99,31 @@ class UserModel extends Model
         return $id === false ? null : $this->find((int) $id);
     }
 
-    public function linkPhpbbMember(int $id, int $phpbbUserId): bool
+    public function linkPhpbbMember(object $user, int $phpbbUserId): bool
     {
-        $updated = $this->builder()->where('id', $id)->where('phpbb_user_id', null)
+        $updated = $this->currentCredentialRow($user)->where('phpbb_user_id', null)
             ->update(['phpbb_user_id' => $phpbbUserId]);
 
         return $updated && $this->db->affectedRows() === 1;
+    }
+
+    public function unlinkPhpbbMember(object $user): bool
+    {
+        $updated = $this->currentCredentialRow($user)->where('phpbb_user_id', $user->phpbb_user_id)
+            ->update(['phpbb_user_id' => null, 'auth_version' => bin2hex(random_bytes(16))]);
+
+        return $updated && $this->db->affectedRows() === 1;
+    }
+
+    private function currentCredentialRow(object $user): BaseBuilder
+    {
+        $builder = $this->builder()->where('id', (int) $user->id)->where('pass', $user->pass)
+            ->where('isadmin', (int) $user->isadmin);
+        if (property_exists($user, 'auth_version')) {
+            $builder->where('auth_version', $user->auth_version);
+        }
+
+        return $builder;
     }
 
     /**
@@ -176,8 +196,11 @@ class UserModel extends Model
                 }
             }
         }
+        if (property_exists($user, 'auth_version')) {
+            $changes['auth_version'] = bin2hex(random_bytes(16));
+        }
 
-        return $this->update($id, $changes);
+        return $this->builder()->where('id', $id)->update($changes);
     }
 
     /**

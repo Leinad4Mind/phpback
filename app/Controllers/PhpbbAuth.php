@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Models\LogModel;
+use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -32,7 +34,8 @@ class PhpbbAuth extends BaseController
             || ! service('throttler')->check('phpbb_start_' . $this->request->getIPAddress(), 12, MINUTE)) {
             return $this->failure($ownerId);
         }
-        if ($ownerId !== null && ($users->find($ownerId)->phpbb_user_id ?? null) !== null) {
+        $owner = $ownerId !== null ? $users->find($ownerId) : null;
+        if ($ownerId !== null && ($owner === null || ($owner->phpbb_user_id ?? null) !== null)) {
             return $this->failure($ownerId, 'error_phpbb_already_linked');
         }
 
@@ -43,6 +46,7 @@ class PhpbbAuth extends BaseController
             'state' => $state,
             'verifier' => $verifier,
             'owner' => $ownerId,
+            'owner_stamp' => $owner === null ? null : phpback_auth_stamp($owner),
             'expires' => time() + self::LIFETIME,
         ]);
 
@@ -79,6 +83,11 @@ class PhpbbAuth extends BaseController
         $phpbbUserId = $identity['user_id'];
         $user = $users->findByPhpbbUserId($phpbbUserId);
         if ($ownerId !== null) {
+            $owner = $users->find($ownerId);
+            if ($owner === null || ($flow['owner_stamp'] ?? null) !== phpback_auth_stamp($owner)
+                || ! phpback_session_current($owner) || UserModel::activeBanDays($owner) !== null) {
+                return $this->failure($ownerId);
+            }
             if ($user !== null) {
                 return $this->failure($ownerId, 'error_phpbb_already_linked');
             }
@@ -86,6 +95,7 @@ class PhpbbAuth extends BaseController
                 'phpbbUserId' => $phpbbUserId,
                 'name' => $identity['name'],
                 'owner' => $ownerId,
+                'owner_stamp' => $flow['owner_stamp'],
                 'expires' => time() + self::LIFETIME,
             ]);
 
@@ -133,27 +143,64 @@ class PhpbbAuth extends BaseController
     {
         $ownerId = current_user_id();
         $pending = self::pendingLink($ownerId);
-        session()->remove(self::LINK);
         $users = model(UserModel::class);
-        if ($pending === null || ! config(PhpbbSso::class)->isConfigured() || ! $users->hasPhpbbIdentityColumn()) {
+        $owner = $ownerId !== null ? $users->find($ownerId) : null;
+        if ($pending === null || $owner === null || ($pending['owner_stamp'] ?? null) !== phpback_auth_stamp($owner)
+            || ! config(PhpbbSso::class)->isConfigured() || ! $users->hasPhpbbIdentityColumn()) {
+            session()->remove(self::LINK);
             return $this->failure($ownerId);
         }
         if ($this->request->getPost('cancel') === '1') {
+            session()->remove(self::LINK);
             return $this->profileRedirect($ownerId);
         }
+        if ((int) $owner->isadmin > 0 && ! $this->confirmedLocalPassword($owner)) {
+            return $this->failure($ownerId, 'error_confirm_local_password');
+        }
+        session()->remove(self::LINK);
         try {
-            $linked = $users->linkPhpbbMember($ownerId, $pending['phpbbUserId']);
+            $linked = $users->linkPhpbbMember($owner, $pending['phpbbUserId']);
         } catch (DatabaseException) {
             $linked = false;
         }
         if (! $linked) {
             return $this->failure($ownerId, 'error_phpbb_already_linked');
         }
+        model(LogModel::class)->add('Forum sign-in linked for account #' . $ownerId, 'general', 0);
 
         return $this->profileRedirect($ownerId)->with('phpbbSsoMessage', 'message_phpbb_linked');
     }
 
-    /** @return array{phpbbUserId: int, name: string, owner: int, expires: int}|null */
+    public function unlink(): ResponseInterface
+    {
+        $id = (int) current_user_id();
+        $users = model(UserModel::class);
+        $user = $users->find($id);
+        if (($user->phpbb_user_id ?? null) === null || ! property_exists($user, 'auth_version')) {
+            return $this->failure($id);
+        }
+        if (! $this->confirmedLocalPassword($user)) {
+            return $this->failure($id, 'error_confirm_local_password');
+        }
+        if (! $users->unlinkPhpbbMember($user)) {
+            return $this->failure($id);
+        }
+
+        model(RememberTokenModel::class)->clearForUser($id);
+        model(LogModel::class)->add('Forum sign-in unlinked for account #' . $id, 'general', 0);
+        session()->remove([self::FLOW, self::LINK]);
+        $updated = $users->find($id);
+        if ($updated === null) {
+            phpback_logout();
+
+            return redirect()->to(site_url('login'));
+        }
+        phpback_login($updated);
+
+        return $this->profileRedirect($id)->with('phpbbSsoMessage', 'message_phpbb_unlinked');
+    }
+
+    /** @return array{phpbbUserId: int, name: string, owner: int, owner_stamp: string, expires: int}|null */
     public static function pendingLink(?int $ownerId): ?array
     {
         $pending = session()->get(self::LINK);

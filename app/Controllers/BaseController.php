@@ -191,6 +191,15 @@ abstract class BaseController extends Controller
             && ((int) $user->isadmin >= 1 || ($userId === (int) $idea->authorid && UserModel::isEmailVerified($user)));
     }
 
+    protected function confirmedLocalPassword(object $user): bool
+    {
+        $password = $this->request->getPost('current_password');
+
+        return is_string($password) && $password !== ''
+            && service('throttler')->check('external_credential_' . $user->id, 6, 5 * MINUTE)
+            && password_verify($password, $user->pass);
+    }
+
     /**
      * Issues (or rotates) the "remember me" cookie for a user.
      */

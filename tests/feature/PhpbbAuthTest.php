@@ -100,6 +100,31 @@ final class PhpbbAuthTest extends CIUnitTestCase
         $this->assertNull(current_user_id());
     }
 
+    public function testAdministratorReauthenticatesToLinkAndCanRevokeTheForumCredential(): void
+    {
+        $users = model(UserModel::class);
+        $id = UserModel::FOUNDER_ID;
+        $admin = ['isLoggedIn' => true, 'userid' => $id, 'auth_stamp' => phpback_auth_stamp($users->find($id))];
+        $this->withSession($admin)->post('auth/phpbb/link')->assertRedirect();
+        $this->completeFlow($admin, [], session()->get('phpbb_auth_flow'));
+        $pending = $admin + ['phpbb_auth_link' => session()->get('phpbb_auth_link')];
+
+        $this->withSession($pending)->post('auth/phpbb/confirm-link', ['current_password' => 'wrong'])
+            ->assertSessionHas('phpbbSsoMessage', 'error_confirm_local_password');
+        $this->assertNull($users->findByPhpbbUserId(12));
+        $this->withSession($pending)->post('auth/phpbb/confirm-link', ['current_password' => 'local-password'])
+            ->assertSessionHas('phpbbSsoMessage', 'message_phpbb_linked');
+        $this->assertSame($id, (int) $users->findByPhpbbUserId(12)->id);
+
+        $this->withSession($admin)->post('auth/phpbb/unlink')
+            ->assertSessionHas('phpbbSsoMessage', 'error_confirm_local_password');
+        $this->withSession($admin)->post('auth/phpbb/unlink', ['current_password' => 'local-password'])
+            ->assertSessionHas('phpbbSsoMessage', 'message_phpbb_unlinked');
+        $this->assertNull($users->findByPhpbbUserId(12));
+        $this->assertNotSame($admin['auth_stamp'], session()->get('auth_stamp'));
+        $this->withSession($admin)->get('postidea')->assertRedirectTo(site_url('login'));
+    }
+
     public function testBannedLinkedMemberCannotSignInAndForumErrorsDoNotCreateUsers(): void
     {
         $users = model(UserModel::class);

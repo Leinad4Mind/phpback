@@ -37,10 +37,15 @@ class Auth extends BaseController
             return $this->googleLinkResult((int) current_user_id(), false);
         }
 
-        return $this->startGoogle($user);
+        $reauthenticated = (int) $user->isadmin > 0 && $this->confirmedLocalPassword($user);
+        if ((int) $user->isadmin > 0 && ! $reauthenticated) {
+            return $this->googleLinkResult((int) $user->id, false, 'error_confirm_local_password');
+        }
+
+        return $this->startGoogle($user, $reauthenticated);
     }
 
-    private function startGoogle(?object $owner): ResponseInterface
+    private function startGoogle(?object $owner, bool $reauthenticated = false): ResponseInterface
     {
         [$clientId, $clientSecret] = $this->credentials();
         if ($clientId === '' || $clientSecret === '') {
@@ -58,6 +63,7 @@ class Auth extends BaseController
             'oauth2_verifier' => $verifier,
             'oauth2_owner' => $owner === null ? null : (int) $owner->id,
             'oauth2_owner_stamp' => $owner === null ? null : phpback_auth_stamp($owner),
+            'oauth2_reauthenticated' => $reauthenticated,
         ]);
 
         $parameters = [
@@ -93,7 +99,8 @@ class Auth extends BaseController
         $expected = (string) $session->get('oauth2_state');
         $verifier = (string) $session->get('oauth2_verifier');
         $ownerStamp = $session->get('oauth2_owner_stamp');
-        $session->remove(['oauth2_state', 'oauth2_verifier', 'oauth2_owner', 'oauth2_owner_stamp']);
+        $reauthenticated = $session->get('oauth2_reauthenticated');
+        $session->remove(['oauth2_state', 'oauth2_verifier', 'oauth2_owner', 'oauth2_owner_stamp', 'oauth2_reauthenticated']);
 
         $users = model(UserModel::class);
         $owner = null;
@@ -103,7 +110,8 @@ class Auth extends BaseController
             }
             $owner = $users->find($ownerId);
             if ($owner === null || $ownerStamp !== phpback_auth_stamp($owner)
-                || ! phpback_session_current($owner) || UserModel::activeBanDays($owner) !== null) {
+                || ! phpback_session_current($owner) || UserModel::activeBanDays($owner) !== null
+                || ((int) $owner->isadmin > 0 && $reauthenticated !== true)) {
                 return $this->googleLinkResult($ownerId, false);
             }
         }
@@ -144,6 +152,9 @@ class Auth extends BaseController
                 $linked = $users->findByGoogleId($sub) === null && $users->connectGoogle($owner, $sub);
             } catch (DatabaseException) {
                 $linked = false;
+            }
+            if ($linked) {
+                model(LogModel::class)->add('Google sign-in linked for account #' . $ownerId, 'general', 0);
             }
 
             return $this->googleLinkResult($ownerId, $linked);
@@ -231,10 +242,10 @@ class Auth extends BaseController
         }
     }
 
-    private function googleLinkResult(int $id, bool $linked): ResponseInterface
+    private function googleLinkResult(int $id, bool $linked, string $error = 'error_google_link'): ResponseInterface
     {
         return redirect()->to(site_url('profile/' . $id))
-            ->with('googleLinkMessage', $linked ? 'message_google_linked' : 'error_google_link')
+            ->with('googleLinkMessage', $linked ? 'message_google_linked' : $error)
             ->setHeader('Cache-Control', 'no-store')->setHeader('Referrer-Policy', 'no-referrer');
     }
 
