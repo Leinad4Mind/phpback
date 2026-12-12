@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.2.0] - 2026-12-12
+
+- **Helm deployment:** Versioned PHP-FPM image and Helm chart for Nginx, with the existing Uservoice database Secret, automatic migrations and persistent writable storage.
+- **Appearance:** Upload a logo and a custom stylesheet or download an example theme for light and dark modes.
+- **Administration:** Responsive navigation, user account deletion and protection for the founder account.
+- **Ideas:** Edit titles and descriptions directly from the public idea view when authorised.
 - **Deployment ZIP:** Release packages include the production PHP libraries and compiled frontend assets. Composer is only needed to build from source or develop the app.
 
 ## [v2.1.0] - 2026-07-08
