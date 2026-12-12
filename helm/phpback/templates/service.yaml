@@ -2,11 +2,14 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ .Release.Name }}
+  {{- with .Values.service.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   type: ClusterIP
   selector:
     app: {{ include "phpback.deployment" . }}
   ports:
-    - name: http
+    - name: {{ if .Values.service.tls.existingSecret }}https{{ else }}http{{ end }}
       port: {{ .Values.service.port }}
-      targetPort: http
+      targetPort: {{ if .Values.service.tls.existingSecret }}https{{ else }}http{{ end }}

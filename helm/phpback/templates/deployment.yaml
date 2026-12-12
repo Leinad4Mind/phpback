@@ -1,3 +1,9 @@
+{{- $backendTLS := .Values.service.tls.existingSecret }}
+{{- $ca := .Values.app.trustedCA }}
+{{- $extraCA := or $ca.configMapName $ca.secretName }}
+{{- if and $ca.configMapName $ca.secretName }}
+{{- fail "Set only one of app.trustedCA.configMapName and app.trustedCA.secretName" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -32,6 +38,14 @@ spec:
             - -ec
             - |
               cp -a /var/www/html/public/. /srv/phpback-public/
+              {{- if $extraCA }}
+              test -s /var/run/phpback-extra-ca/ca.pem
+              {
+                cat /etc/ssl/certs/ca-certificates.crt
+                printf '\n'
+                cat /var/run/phpback-extra-ca/ca.pem
+              } > /var/run/phpback-trust/ca-bundle.pem
+              {{- end }}
               {{- if .Values.database.migrate }}
               php spark migrate
               php spark db:seed SettingsSeeder
@@ -43,6 +57,13 @@ spec:
               mountPath: /srv/phpback-public
             - name: writable
               {{- include "phpback.writableMount" . | nindent 14 }}
+            {{- if $extraCA }}
+            - name: extra-ca
+              mountPath: /var/run/phpback-extra-ca
+              readOnly: true
+            - name: trust-bundle
+              mountPath: /var/run/phpback-trust
+            {{- end }}
           resources: {{ toYaml .Values.resources.php | nindent 12 }}
       containers:
         - name: php-fpm
@@ -59,21 +80,36 @@ spec:
               mountPath: /usr/local/etc/php-fpm.d/zzz-phpback-listen.conf
               subPath: fpm.conf
               readOnly: true
+            {{- if $extraCA }}
+            - name: config
+              mountPath: /usr/local/etc/php/conf.d/zzz-phpback-ca.ini
+              subPath: ca-bundle.ini
+              readOnly: true
+            - name: trust-bundle
+              mountPath: /var/run/phpback-trust
+              readOnly: true
+            {{- end }}
           resources: {{ toYaml .Values.resources.php | nindent 12 }}
         - name: nginx
           image: {{ printf "%s:%s" .Values.image.nginx.repository .Values.image.nginx.tag | quote }}
           imagePullPolicy: {{ .Values.image.nginx.pullPolicy }}
           ports:
-            - name: http
-              containerPort: 80
+            - name: {{ if $backendTLS }}https{{ else }}http{{ end }}
+              containerPort: {{ if $backendTLS }}443{{ else }}80{{ end }}
           readinessProbe:
             httpGet:
-              path: {{ ternary "/" "/install" .Values.database.migrate | quote }}
-              port: http
+              path: /healthz
+              port: {{ if $backendTLS }}https{{ else }}http{{ end }}
+              {{- if $backendTLS }}
+              scheme: HTTPS
+              {{- end }}
           livenessProbe:
             httpGet:
-              path: /favicon.ico
-              port: http
+              path: /healthz
+              port: {{ if $backendTLS }}https{{ else }}http{{ end }}
+              {{- if $backendTLS }}
+              scheme: HTTPS
+              {{- end }}
           volumeMounts:
             - name: public
               mountPath: /var/www/html/public
@@ -82,6 +118,11 @@ spec:
               mountPath: /etc/nginx/conf.d/default.conf
               subPath: default.conf
               readOnly: true
+            {{- if $backendTLS }}
+            - name: backend-tls
+              mountPath: /etc/nginx/phpback-tls
+              readOnly: true
+            {{- end }}
           resources: {{ toYaml .Values.resources.nginx | nindent 12 }}
       volumes:
         - name: public
@@ -89,6 +130,31 @@ spec:
         - name: config
           configMap:
             name: {{ .Release.Name }}-nginx-configmap
+        {{- if $backendTLS }}
+        - name: backend-tls
+          secret:
+            secretName: {{ $backendTLS | quote }}
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+        {{- end }}
+        {{- if $extraCA }}
+        - name: extra-ca
+          {{- if $ca.configMapName }}
+          configMap:
+            name: {{ $ca.configMapName | quote }}
+          {{- else }}
+          secret:
+            secretName: {{ $ca.secretName | quote }}
+          {{- end }}
+            items:
+              - key: {{ $ca.key | quote }}
+                path: ca.pem
+        - name: trust-bundle
+          emptyDir: {}
+        {{- end }}
         - name: writable
           {{- if or .Values.persistence.enabled .Values.persistence.existingClaim }}
           persistentVolumeClaim:

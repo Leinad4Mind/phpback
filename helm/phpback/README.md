@@ -42,6 +42,117 @@ to it through `installation.existingSecret`. The Secret key is
 `PHPBACK_SETUP_TOKEN`. Enter the token at `/install` to create the first
 administrator, then remove the setup Secret reference from the values.
 
+## HTTPS and private certificates
+
+### TLS terminated at the Ingress
+
+Set the ingress TLS secret to one that already exists, or add the annotations
+for an existing cert-manager Issuer or ClusterIssuer so it can issue the
+certificate. The same settings work with a public or a private CA.
+
+```yaml
+ingress:
+  enabled: true
+  host: feedback.example.org
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: internal-ca
+  tls:
+    enabled: true
+    secretName: phpback-ingress-tls
+  trustedProxyCIDRs:
+    - 10.42.5.0/28
+```
+
+Replace the example CIDR with the immediate Ingress proxy addresses as seen by
+Nginx. Use the narrowest range that covers the proxies and configure the Ingress
+controller to set `X-Forwarded-Proto` from the original client connection.
+PHPBack uses that protocol from the trusted proxies to send Secure cookies.
+Clients using a private ingress certificate need its issuing CA in their own
+trust store. [cert-manager Ingress](https://cert-manager.io/docs/usage/ingress/)
+
+### TLS from the Ingress to the pod
+
+Configure the Ingress to connect to the Service over HTTPS and verify the backend
+certificate. Set the following values to make the pod's Nginx serve HTTPS using
+a TLS Secret from its own namespace. You can have cert-manager create the Secret
+using a `Certificate` and your existing internal CA issuer. Include the DNS name
+used by the Ingress controller to verify the certificate in the certificate's
+`dnsNames`.
+
+```yaml
+service:
+  port: 443
+  tls:
+    existingSecret: phpback-backend-tls
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: uservoice-phpback-backend@kubernetescrd
+```
+
+For example, to issue the backend certificate from an existing cert-manager
+ClusterIssuer in the same PKI, create this `Certificate` in the release namespace.
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: phpback-backend
+  namespace: uservoice
+spec:
+  secretName: phpback-backend-tls
+  dnsNames:
+    - uservoice.uservoice.svc
+  issuerRef:
+    name: internal-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+```
+
+Restart or reload Nginx after the backend TLS Secret is renewed so that it
+loads the new certificate. [cert-manager Certificate](https://cert-manager.io/docs/usage/certificate/)
+
+This example references a Traefik `ServersTransport` named `phpback-backend` in the
+`uservoice` namespace. With Traefik 3.4 or newer and the corresponding CRDs, the
+transport can use a ConfigMap with `ca.crt` containing the root CA. Enable the
+Kubernetes CRD provider and use the annotation syntax of your Traefik provider.
+
+```yaml
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: phpback-backend
+  namespace: uservoice
+spec:
+  serverName: uservoice.uservoice.svc
+  rootCAs:
+    - configMap: cluster-ca-bundle
+```
+
+For Traefik versions using `rootCAsSecrets`, reference a separate CA-only Secret
+there. The example uses the Service DNS name as the backend certificate's SAN.
+Set the Ingress controller to redirect client HTTP to HTTPS.
+[Traefik Ingress settings](https://doc.traefik.io/traefik/routing/providers/kubernetes-ingress/) · [Traefik CA configuration](https://doc.traefik.io/traefik/v3.6/migrate/v3/#serverstransport-ca-certificate-configuration)
+
+### Private CAs for outgoing PHP requests
+
+For internal HTTPS endpoints such as `phpbb.exchangeUrl`, supply a ConfigMap
+from trust-manager or a separate CA-only Secret in the PHPBack namespace.
+PHPBack adds the PEM bundle to the system roots used by PHP cURL and OpenSSL.
+Restart the deployment after the bundle changes so the init container rebuilds
+the combined trust store.
+
+```yaml
+app:
+  trustedCA:
+    configMapName: cluster-ca-bundle
+    key: ca.crt
+```
+
+Use `secretName` in place of `configMapName` for a CA-only Secret. Keep the CA
+bundle separate from the Secret that holds the backend private key.
+[cert-manager trust guidance](https://cert-manager.io/docs/trust/)
+
 ## phpBB sign-in
 
 Enable the [PHPBack extension on the forum](../../integrations/phpbb/README.md) and create a Kubernetes Secret with the same `PHPBACK_SSO_CLIENT_SECRET` key. Set the forum callback to the PHPBack base URL followed by `/auth/phpbb/callback`.

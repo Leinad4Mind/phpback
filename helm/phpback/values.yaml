@@ -15,6 +15,11 @@ app:
   # With an Ingress, defaults to its host and TLS setting.
   baseURL: ""
   extraEnv: []
+  # Extra PEM roots for PHP HTTPS clients. Set a ConfigMap or a CA-only Secret.
+  trustedCA:
+    configMapName: ""
+    secretName: ""
+    key: ca.crt
 
 installation:
   # Optional for an existing installation. Contains PHPBACK_SETUP_TOKEN for fresh web setup.
@@ -46,12 +51,18 @@ persistence:
 
 service:
   port: 80
+  annotations: {}
+  tls:
+    # Optional kubernetes.io/tls Secret for encrypted traffic to Nginx in the pod.
+    existingSecret: ""
 
 ingress:
   enabled: false
   className: ""
   annotations: {}
   host: ""
+  # Immediate proxy addresses allowed to forward the original HTTPS scheme.
+  trustedProxyCIDRs: []
   tls:
     enabled: false
     secretName: ""

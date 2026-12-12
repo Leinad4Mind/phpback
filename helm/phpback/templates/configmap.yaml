@@ -4,7 +4,12 @@ metadata:
   name: {{ .Release.Name }}-nginx-configmap
 data:
   default.conf: |
-{{ .Files.Get "files/nginx.conf" | indent 4 }}
+{{ tpl (.Files.Get "files/nginx.conf") . | indent 4 }}
   fpm.conf: |
     [www]
     listen = 127.0.0.1:9000
+  {{- if or .Values.app.trustedCA.configMapName .Values.app.trustedCA.secretName }}
+  ca-bundle.ini: |
+    curl.cainfo = /var/run/phpback-trust/ca-bundle.pem
+    openssl.cafile = /var/run/phpback-trust/ca-bundle.pem
+  {{- end }}
