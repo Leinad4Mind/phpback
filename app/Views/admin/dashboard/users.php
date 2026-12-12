@@ -33,8 +33,8 @@
 <div id="new-users-panel" class="users-panel block">
     <div class="bg-card text-card-foreground border shadow-sm rounded-lg overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+            <table class="w-full text-sm text-left whitespace-nowrap">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-6 py-4 font-semibold w-24">ID</th>
                         <th scope="col" class="px-6 py-4 font-semibold"><?= esc($lang['label_name'] ?? 'Name') ?></th>
@@ -57,9 +57,9 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <div class="flex flex-wrap justify-end gap-2">
+                            <div class="flex justify-end gap-2">
                                 <?php if (can_ban_user((int) $user->id, (int) $user->isadmin)): ?>
-                                    <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
+                                    <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3 whitespace-nowrap">
                                         <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
                                     </a>
                                 <?php endif; ?>
@@ -81,8 +81,8 @@
 <div id="banned-panel" class="users-panel hidden">
     <div class="bg-card text-card-foreground border shadow-sm rounded-lg overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+            <table class="w-full text-sm text-left whitespace-nowrap">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-6 py-4 font-semibold w-24">ID</th>
                         <th scope="col" class="px-6 py-4 font-semibold"><?= esc($lang['label_name'] ?? 'Name') ?></th>
@@ -115,11 +115,11 @@
                             </div>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <div class="flex flex-wrap justify-end gap-2">
+                            <div class="flex justify-end gap-2">
                                 <?php if (is_admin(3) || (int) $user->isadmin === 0): ?>
                                     <form method="post" action="<?= base_url('adminaction/unban') ?>">
                                         <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $user->id ?>">
-                                        <button type="submit" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3">
+                                        <button type="submit" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3 whitespace-nowrap">
                                             <?= esc($lang['label_disable_ban'] ?? 'Disable ban') ?>
                                         </button>
                                     </form>

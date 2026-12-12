@@ -9,7 +9,7 @@
 <div class="bg-card text-card-foreground border shadow-sm rounded-lg overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
-            <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+            <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                 <tr>
                     <th scope="col" class="px-6 py-4 font-semibold"><?= esc($lang['label_activity_log'] ?? 'Activity Log') ?></th>
                     <th scope="col" class="px-6 py-4 font-semibold w-56"><?= esc($lang['label_date_time'] ?? 'Date & Time') ?></th>

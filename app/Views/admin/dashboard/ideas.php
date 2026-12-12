@@ -22,7 +22,7 @@
     <div class="bg-card text-card-foreground border shadow-sm rounded-lg overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-6 py-4 font-semibold"><?= esc($lang['label_idea'] ?? 'Idea') ?></th>
                         <th scope="col" class="px-6 py-4 font-semibold w-48"><?= esc($lang['label_category'] ?? 'Category') ?></th>
@@ -37,7 +37,7 @@
                         <td class="px-6 py-4 font-medium">
                             <a href="<?= esc($idea->url, 'attr') ?>" target="_blank" class="hover:underline text-foreground"><?= esc($idea->title) ?></a>
                         </td>
-                        <td class="px-6 py-4 text-muted-foreground"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
+                        <td class="px-6 py-4 text-muted-foreground whitespace-nowrap"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
                         <td class="px-6 py-4 text-muted-foreground"><?= esc($idea->comments) ?></td>
                         <td class="px-6 py-4 text-muted-foreground"><?= esc($idea->votes) ?></td>
                         <td class="px-6 py-4 text-muted-foreground text-xs whitespace-nowrap"><?= esc($idea->date) ?></td>
@@ -117,7 +117,7 @@
             <div class="bg-card text-card-foreground border shadow-sm rounded-lg overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
-                        <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                        <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                             <tr>
                                 <th scope="col" class="px-6 py-4 font-semibold"><?= esc($lang['label_idea'] ?? 'Idea') ?></th>
                                 <th scope="col" class="px-6 py-4 font-semibold w-40"><?= esc($lang['label_category'] ?? 'Category') ?></th>
@@ -153,7 +153,7 @@
                                         <a href="<?= esc($idea->url, 'attr') ?>" target="_blank" class="hover:underline text-foreground line-clamp-1"><?= esc($idea->title) ?></a>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4 text-muted-foreground"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
+                                <td class="px-6 py-4 text-muted-foreground whitespace-nowrap"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
                                 <td class="px-6 py-4 text-muted-foreground"><?= esc($idea->votes) ?></td>
                                 <td class="px-6 py-4 text-muted-foreground text-xs whitespace-nowrap"><?= esc($idea->date) ?></td>
                             </tr>
@@ -175,7 +175,7 @@
     <div class="bg-card text-card-foreground border shadow-sm rounded-lg overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-6 py-4 font-semibold w-64"><?= esc($lang['label_context'] ?? 'Context') ?></th>
                         <th scope="col" class="px-6 py-4 font-semibold"><?= esc($lang['label_comment_content'] ?? 'Comment Content') ?></th>
@@ -203,11 +203,11 @@
                         <td class="px-6 py-4">
                             <div class="bg-muted/50 p-3 rounded text-foreground/90 font-mono text-xs whitespace-pre-wrap"><?= esc($comment->content) ?></div>
                         </td>
-                        <td class="px-6 py-4 text-right">
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
                             <div class="mb-3 text-destructive font-semibold">
                                 <?= esc($lang['text_flagged_times'] ?? 'Flagged') ?> <span class="inline-flex items-center rounded-full bg-destructive/20 px-2 py-0.5 text-xs mx-1"><?= (int) $comment->votes ?></span>
                             </div>
-                            <div class="flex items-center justify-end gap-2 flex-wrap">
+                            <div class="flex items-center justify-end gap-2">
                                 <div data-vue-component="ConfirmActionIsland" data-props="<?= esc(json_encode([
                                     'triggerText' => $lang['label_delete_comment'] ?? 'Delete Comment',
                                     'triggerClass' => 'inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3',

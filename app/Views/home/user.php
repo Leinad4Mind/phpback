@@ -93,7 +93,7 @@
     <div id="reset-votes-panel" class="settings-panel block">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-4 py-3"><?= esc($lang['label_idea']) ?></th>
                         <th scope="col" class="px-4 py-3 w-24"><?= esc($lang['label_votes']) ?></th>
@@ -190,7 +190,7 @@
     <div id="activity-panel" class="activity-panel block">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-4 py-3"><?= esc($lang['label_log']) ?></th>
                         <th scope="col" class="px-4 py-3 w-48"><?= esc($lang['label_date']) ?></th>
@@ -200,7 +200,7 @@
                     <?php foreach ($logs as $log): ?>
                     <tr class="bg-background hover:bg-muted/50 transition-colors">
                         <td class="px-4 py-3 text-foreground"><?= link_idea_logs($log) ?></td>
-                        <td class="px-4 py-3 text-muted-foreground text-xs"><?= esc($log->date) ?></td>
+                        <td class="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap"><?= esc($log->date) ?></td>
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($logs)): ?>
@@ -214,7 +214,7 @@
     <div id="ideas-panel" class="activity-panel hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-4 py-3"><?= esc($lang['label_idea']) ?></th>
                         <th scope="col" class="px-4 py-3 w-40"><?= esc($lang['label_category']) ?></th>
@@ -239,10 +239,10 @@
                         <td class="px-4 py-3 font-medium">
                             <a href="<?= esc($idea->url, 'attr') ?>" class="hover:underline text-foreground"><?= esc($idea->title) ?></a>
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
+                        <td class="px-4 py-3 text-muted-foreground whitespace-nowrap"><?= esc($categories[$idea->categoryid]->name ?? '') ?></td>
                         <td class="px-4 py-3 text-muted-foreground"><?= esc($idea->comments) ?></td>
                         <td class="px-4 py-3 text-muted-foreground"><?= esc($idea->votes) ?></td>
-                        <td class="px-4 py-3 text-muted-foreground text-xs"><?= esc($idea->date) ?></td>
+                        <td class="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap"><?= esc($idea->date) ?></td>
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($ideas)): ?>
@@ -256,7 +256,7 @@
     <div id="comments-panel" class="activity-panel hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                <thead class="text-xs text-muted-foreground uppercase bg-muted/50 border-b whitespace-nowrap">
                     <tr>
                         <th scope="col" class="px-4 py-3"><?= esc($lang['label_commented']) ?></th>
                         <th scope="col" class="px-4 py-3 w-48"><?= esc($lang['label_date']) ?></th>
@@ -268,7 +268,7 @@
                         <td class="px-4 py-3 font-medium">
                             <a href="<?= esc($comment['idea']->url, 'attr') ?>" class="hover:underline text-foreground"><?= esc($comment['idea']->title) ?></a>
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground text-xs"><?= esc($comment['date']) ?></td>
+                        <td class="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap"><?= esc($comment['date']) ?></td>
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($comments)): ?>
