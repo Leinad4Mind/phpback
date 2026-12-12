@@ -10,8 +10,9 @@ All notable changes to this project will be documented in this file.
 - **Drafts and preview:** New ideas are saved as drafts in the browser while you write and cleared on publishing; preview the formatted idea, its attachment and links before posting.
 - **Email confirmation:** Registration sends a confirmation link. Posting, commenting, editing, voting and following need a confirmed address; administrators are exempt.
 - **Password recovery:** Request a link by email to choose a new password, protected by the configured captcha. Accounts created through Google can use it to set their first password.
-- **Google sign-in:** A Google account now links to an existing account only once its address is confirmed; an unconfirmed account is taken over by its Google owner, losing its password and other sessions. Addresses are stored in lower case, and accounts duplicated by letter case are merged on upgrade.
-- **Security:** CodeIgniter 4.7.7, Vue 3.5.47 and Tiptap 3.35.2; the installer locks itself once installed, even while the database is unavailable; changing the password signs out other sessions and devices; ideas awaiting approval stay private; idea and comment rate limits; secure cookies on HTTPS sites; captcha-protected forms refuse requests when the captcha is half configured.
+- **Google sign-in:** Link Google from your signed-in PHPBack profile. Google accounts using third-party email addresses must confirm those addresses in PHPBack when registering. Addresses are stored in lower case, and accounts duplicated by letter case are merged on upgrade.
+- **phpBB sign-in:** Members can sign in via the forum or link their forum account from their PHPBack profile. The release includes the phpBB 3.3.19+ extension. PHPBack verifies the forum installation, and administrators confirm their local password to link external sign-in.
+- **Security:** CodeIgniter 4.7.7, Vue 3.5.47, Tiptap 3.35.2 and audited npm dependencies. New web installations require a setup token. Email verification and password reset links are single-use, and account recovery can revoke linked sign-in methods. Ideas awaiting approval stay private, idea and comment submissions are rate limited, HTTPS sites use secure cookies, and captcha-protected forms refuse requests when the captcha is half configured.
 - **Accessibility:** Visible keyboard focus on votes, Escape closes the mobile menu, focus returns after cancelling a confirmation, and screen readers hear vote totals and personal votes.
 - **Fixes:** Remember me keeps you signed in; votes stay consistent under concurrent requests; a category with ideas can no longer be deleted on its own; accent-free idea and profile URLs that still accept old links; short table data and status badges stay on one line; faster idea and profile pages.
 - **Helm:** The chart is published to `oci://ghcr.io/leinad4mind/charts/phpback` for `helm install` and chart dependencies.
@@ -20,6 +21,8 @@ All notable changes to this project will be documented in this file.
 
 - Apply the database upgrade (the Helm chart does it on start, or open `/install` as a system administrator). It adds the email confirmation and password reset tables, a unique vote per user and idea, lower-case addresses and the installer lock in `writable/installed.lock`.
 - Existing accounts start unconfirmed, except those linked to Google. Configure outgoing email before upgrading so members can confirm their address and keep voting, commenting and following.
+- If you already linked phpBB accounts with a development build, update the forum extension, run its migrations and configure the original forum ID. [phpBB upgrade instructions](https://github.com/Leinad4Mind/phpback/blob/v2.3.0/integrations/phpbb/README.md)
+- New web installations need `PHPBACK_SETUP_TOKEN`. Use `installation.existingSecret` with Helm or set the token in the server configuration for a ZIP installation.
 
 ## [v2.2.0] - 2026-12-12
 
