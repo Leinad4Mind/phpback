@@ -10,6 +10,8 @@ use App\Models\UserModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
+use DOMDocument;
+use DOMXPath;
 
 /**
  * @internal
@@ -56,6 +58,38 @@ final class AdminTest extends CIUnitTestCase
         foreach (['admin/dashboard', 'admin/ideas', 'admin/users', 'admin/system'] as $route) {
             $result = $this->withSession($this->adminSession())->get($route);
             $result->assertOK();
+        }
+    }
+
+    public function testMobileNavigationMatchesDesktopPermissions(): void
+    {
+        $pathsByLevel = [
+            1 => ['admin/dashboard', 'admin/ideas'],
+            2 => ['admin/dashboard', 'admin/ideas', 'admin/users'],
+            3 => ['admin/dashboard', 'admin/ideas', 'admin/users', 'admin/system'],
+        ];
+
+        foreach ($pathsByLevel as $level => $paths) {
+            $session = $this->adminSession();
+            $session['isadmin'] = $level;
+            $response = $this->withSession($session)->get('admin/dashboard');
+            $response->assertOK();
+
+            $document = new DOMDocument();
+            $document->loadHTML($response->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $this->assertSame(1, $xpath->query('//header//details[not(@open)]/summary')->length);
+
+            $expected = array_map(static fn (string $path): string => base_url($path), $paths);
+            foreach (['//header//nav[not(ancestor::details)]', '//header//details/nav'] as $navigation) {
+                $links = [];
+                foreach ($xpath->query($navigation . '/a') as $link) {
+                    $links[] = $link->getAttribute('href');
+                }
+
+                $this->assertSame($expected, $links);
+                $this->assertSame($expected[0], $xpath->evaluate('string(' . $navigation . '/a[@aria-current="page"]/@href)'));
+            }
         }
     }
 

@@ -1,3 +1,17 @@
+<?php
+$adminLabel = $lang['label_admin_panel'] ?? 'Admin Panel';
+$adminLinks = [
+    'dashboard' => ['admin/dashboard', $lang['label_dashboard'] ?? 'Dashboard'],
+    'ideas'     => ['admin/ideas', $lang['label_ideas_comments'] ?? 'Ideas and Comments'],
+];
+if (is_admin(2)) {
+    $adminLinks['users'] = ['admin/users', $lang['label_users_management'] ?? 'Users Management'];
+}
+if (is_admin(3)) {
+    $adminLinks['system'] = ['admin/system', $lang['label_system_settings'] ?? 'System Settings'];
+}
+$navData = ['adminLinks' => $adminLinks, 'active' => $active];
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -25,38 +39,22 @@
 
     <!-- Admin Navigation -->
     <header class="bg-slate-900 text-slate-50 sticky top-0 z-30">
-        <div class="container mx-auto px-4">
-            <div class="flex items-center justify-between h-16">
+        <div class="container relative mx-auto px-4">
+            <div class="flex h-16 items-center justify-between gap-2">
                 <!-- Logo & Nav -->
-                <div class="flex items-center gap-8">
-                    <a href="<?= base_url('admin/dashboard') ?>" class="flex items-center gap-3 hover:opacity-90">
-                        <img src="<?= base_url('img/logo_small_free.png') ?>" alt="PHPBack" class="h-8">
-                        <span
-                            class="font-bold tracking-tight"><?= esc($lang['label_admin_panel'] ?? 'Admin Panel') ?></span>
+                <div class="flex min-w-0 items-center gap-8">
+                    <a href="<?= base_url('admin/dashboard') ?>" class="flex min-w-0 items-center gap-3 hover:opacity-90">
+                        <img src="<?= base_url('img/logo_small_free.png') ?>" alt="PHPBack" class="h-auto w-full max-w-36 sm:h-8 sm:w-auto sm:max-w-none sm:shrink-0">
+                        <span class="hidden truncate font-bold tracking-tight sm:inline"><?= esc($adminLabel) ?></span>
                     </a>
 
-                    <nav class="hidden md:flex items-center gap-1">
-                        <a href="<?= base_url('admin/dashboard') ?>"
-                            class="px-3 py-2 rounded-md text-sm font-medium <?= ($active === 'dashboard') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white transition-colors' ?>"><?= esc($lang['label_dashboard'] ?? 'Dashboard') ?></a>
-
-                        <a href="<?= base_url('admin/ideas') ?>"
-                            class="px-3 py-2 rounded-md text-sm font-medium <?= ($active === 'ideas') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white transition-colors' ?>"><?= esc($lang['label_ideas_comments'] ?? 'Ideas and Comments') ?></a>
-
-                        <?php if (is_admin(2)): ?>
-                            <a href="<?= base_url('admin/users') ?>"
-                                class="px-3 py-2 rounded-md text-sm font-medium <?= ($active === 'users') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white transition-colors' ?>"><?= esc($lang['label_users_management'] ?? 'Users Management') ?></a>
-                        <?php endif; ?>
-
-                        <?php if (is_admin(3)): ?>
-                            <a href="<?= base_url('admin/system') ?>"
-                                class="px-3 py-2 rounded-md text-sm font-medium <?= ($active === 'system') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white transition-colors' ?>"><?= esc($lang['label_system_settings'] ?? 'System Settings') ?></a>
-                        <?php endif; ?>
-
+                    <nav aria-label="<?= esc($adminLabel, 'attr') ?>" class="hidden shrink-0 items-center gap-1 xl:flex">
+                        <?= view('templates/admin_nav_links', $navData, ['saveData' => false]) ?>
                     </nav>
                 </div>
 
                 <!-- Right side -->
-                <div class="flex items-center gap-4">
+                <div class="flex shrink-0 items-center gap-1 sm:gap-4">
                     <div data-vue-component="ThemeToggle" data-props="<?= esc(json_encode([
                         'buttonClass' => 'text-slate-300 hover:text-white hover:bg-slate-800',
                     ]), 'attr') ?>"></div>
@@ -69,7 +67,7 @@
                         'logoutUrl' => base_url('action/logout'),
                         'csrfTokenName' => csrf_token(),
                         'csrfHash' => csrf_hash(),
-                        'buttonClass' => 'text-slate-300 hover:text-white hover:bg-slate-800',
+                        'buttonClass' => 'max-w-24 text-slate-300 hover:bg-slate-800 hover:text-white sm:max-w-56 [&>span]:truncate [&>svg]:shrink-0',
                         'labels' => [
                             'logged_as' => $lang['label_signed_in_as'] ?? 'Signed in as',
                             'view_profile' => $lang['label_view_profile'] ?? 'View Profile',
@@ -77,6 +75,21 @@
                             'logout' => $lang['label_log_out'] ?? 'Log out',
                         ]
                     ]), 'attr') ?>"></div>
+
+                    <details class="group xl:hidden">
+                        <summary class="flex size-10 cursor-pointer list-none items-center justify-center rounded-md text-slate-300 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
+                            <span class="sr-only"><?= esc($adminLabel) ?></span>
+                            <svg class="size-5 group-open:hidden" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24">
+                                <path d="M4 6h16M4 12h16M4 18h16"/>
+                            </svg>
+                            <svg class="hidden size-5 group-open:block" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24">
+                                <path d="m6 6 12 12M18 6 6 18"/>
+                            </svg>
+                        </summary>
+                        <nav aria-label="<?= esc($adminLabel, 'attr') ?>" class="absolute inset-x-0 top-full flex flex-col gap-1 border-t border-slate-800 bg-slate-900 p-2 shadow-lg">
+                            <?= view('templates/admin_nav_links', $navData, ['saveData' => false]) ?>
+                        </nav>
+                    </details>
                 </div>
             </div>
         </div>
