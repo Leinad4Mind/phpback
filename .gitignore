@@ -1,5 +1,7 @@
 # Dependencies (managed by Composer)
 /vendor/
+/composer.phar
+/composer-setup.php
 
 # Environment / secrets
 .env
