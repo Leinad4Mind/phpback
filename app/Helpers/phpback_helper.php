@@ -59,8 +59,38 @@ if (! function_exists('phpback_login')) {
             'userid'     => (int) $user->id,
             'username'   => $user->name,
             'email'      => $user->email,
+            'auth_stamp' => phpback_auth_stamp($user),
         ]);
         phpback_sync_role($user);
+    }
+}
+
+if (! function_exists('phpback_auth_stamp')) {
+    /**
+     * Fingerprint of the account's password hash. It changes with the
+     * password, which ends every session opened with the old one.
+     */
+    function phpback_auth_stamp(object $user): string
+    {
+        return hash('sha256', 'phpback-session|' . $user->pass);
+    }
+}
+
+if (! function_exists('phpback_session_current')) {
+    /**
+     * False when the account's password changed after this session signed in.
+     * Sessions opened before stamps existed adopt the current one.
+     */
+    function phpback_session_current(object $user): bool
+    {
+        $stamp = session()->get('auth_stamp');
+        if (! is_string($stamp)) {
+            session()->set('auth_stamp', phpback_auth_stamp($user));
+
+            return true;
+        }
+
+        return hash_equals($stamp, phpback_auth_stamp($user));
     }
 }
 

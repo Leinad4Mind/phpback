@@ -7,6 +7,7 @@ use App\Models\CommentModel;
 use App\Models\IdeaModel;
 use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
+use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
 use App\Models\UserModel;
@@ -97,7 +98,7 @@ class Action extends BaseController
             $this->issueRememberCookie((int) $user->id);
         }
 
-        return redirect()->to('/');
+        return redirect()->to('/')->withCookies();
     }
 
     public function logout()
@@ -105,7 +106,8 @@ class Action extends BaseController
         $this->clearRememberCookie();
         phpback_logout();
 
-        return redirect()->to('/');
+        // A redirect is a new response: carry over the cookies set above.
+        return redirect()->to('/')->withCookies();
     }
 
     public function vote()
@@ -187,12 +189,21 @@ class Action extends BaseController
 
         $users->updatePassword($userId, $new);
 
+        // Sign out every other session and device: their auth stamps no longer
+        // match, and all remember-me tokens are revoked. This one stays signed in.
+        $remembered = $this->request->getCookie('phpback_remember');
+        model(RememberTokenModel::class)->clearForUser($userId);
+        phpback_login($users->find($userId));
+        if (is_string($remembered) && $remembered !== '') {
+            $this->issueRememberCookie($userId);
+        }
+
         // Notify the user WITHOUT ever emailing the password itself.
         $title = (string) (model(SettingModel::class)->get('title') ?: 'PHPBack');
         $body  = ($this->lang('message_password_changed') ?: 'Your password has been changed.') . "\n";
         $this->sendMail($body, ($this->lang('label_change_password') ?: 'Password changed') . " - {$title}", $user->email);
 
-        return redirect()->to($back)->with('message', 'passwordchanged');
+        return redirect()->to($back)->with('message', 'passwordchanged')->withCookies();
     }
 
     public function followIdea($id)

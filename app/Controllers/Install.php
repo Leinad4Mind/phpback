@@ -171,7 +171,8 @@ class Install extends BaseController
         $userId = current_user_id();
         $user   = $userId !== null ? model(UserModel::class)->findUser($userId) : null;
 
-        return $user !== null && (int) $user->isadmin >= 3 && UserModel::activeBanDays($user) === null ? $user : null;
+        return $user !== null && phpback_session_current($user) && (int) $user->isadmin >= 3
+            && UserModel::activeBanDays($user) === null ? $user : null;
     }
 
     /**

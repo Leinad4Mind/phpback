@@ -344,13 +344,13 @@ class Home extends BaseController
 
         if (($days = UserModel::activeBanDays($user)) !== null) {
             $this->clearRememberCookie();
-            return redirect()->to('login/banned/' . $days);
+            return redirect()->to('login/banned/' . $days)->withCookies();
         }
 
         phpback_login($user);
         $this->issueRememberCookie($userId, $cookie);
 
-        return redirect()->to('/');
+        return redirect()->to('/')->withCookies();
     }
 
     /**
@@ -370,6 +370,12 @@ class Home extends BaseController
             $this->clearRememberCookie();
             return null;
         }
+        if (! phpback_session_current($user)) {
+            // The password changed since this session signed in.
+            phpback_logout();
+            $this->clearRememberCookie();
+            return redirect()->to('login')->withCookies();
+        }
 
         $days = UserModel::activeBanDays($user);
         if ($days === null) {
@@ -383,6 +389,6 @@ class Home extends BaseController
         phpback_logout();
         $this->clearRememberCookie();
 
-        return redirect()->to('login/banned/' . $days);
+        return redirect()->to('login/banned/' . $days)->withCookies();
     }
 }

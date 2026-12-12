@@ -89,7 +89,7 @@ class Adminaction extends BaseController
         if ($id === current_user_id()) {
             $this->clearRememberCookie();
             phpback_logout();
-            return redirect()->to('/');
+            return redirect()->to('/')->withCookies();
         }
 
         return redirect()->to('admin/users')->with('deleteUserSuccess', true);

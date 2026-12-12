@@ -24,7 +24,7 @@ class LoginFilter implements FilterInterface
         }
 
         $user = model(UserModel::class)->findUser($userId);
-        if ($user === null) {
+        if ($user === null || ! phpback_session_current($user)) {
             phpback_logout();
             return redirect()->to('login');
         }
