@@ -143,6 +143,7 @@ $routes->group('adminaction', ['filter' => 'admin:2'], static function (RouteCol
     $routes->post('unban', 'Adminaction::unban');
 });
 $routes->group('adminaction', ['filter' => 'admin:3'], static function (RouteCollection $routes): void {
+    $routes->post('deleteuser', 'Adminaction::deleteuser');
     $routes->post('appearance/(logo|theme)', 'Appearance::update/$1');
     $routes->post('editsettings', 'Adminaction::editsettings');
     $routes->post('editadmin', 'Adminaction::editadmin');

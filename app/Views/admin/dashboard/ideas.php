@@ -188,8 +188,12 @@
                         <td class="px-6 py-4 text-muted-foreground text-xs space-y-1">
                             <div><span class="font-semibold text-foreground">ID:</span> #<?= (int) $comment->id ?></div>
                             <div>
-                                <span class="font-semibold text-foreground">User:</span> 
-                                <a href="<?= base_url('profile/' . $comment->userid) ?>" class="text-blue-600 dark:text-blue-400 hover:underline">#<?= (int) $comment->userid ?></a>
+                                <span class="font-semibold text-foreground">User:</span>
+                                <?php if ($comment->author_isadmin !== null): ?>
+                                    <a href="<?= base_url('profile/' . $comment->userid) ?>" class="text-blue-600 dark:text-blue-400 hover:underline">#<?= (int) $comment->userid ?></a>
+                                <?php else: ?>
+                                    <?= esc($lang['label_deleted_account']) ?>
+                                <?php endif; ?>
                             </div>
                             <div>
                                 <span class="font-semibold text-foreground">Idea:</span> 

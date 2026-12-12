@@ -157,6 +157,21 @@ class UserModel extends Model
         ]);
     }
 
+    /** Removes the account and its login tokens. Published contributions stay in place. */
+    public function deleteAccount(int $id): bool
+    {
+        if ($id <= self::FOUNDER_ID || ! $this->db->transStart()) {
+            return false;
+        }
+
+        $removed = $this->delete($id) && $this->db->affectedRows() === 1;
+        if ($removed) {
+            model(RememberTokenModel::class, false, $this->db)->clearForUser($id);
+        }
+
+        return $this->db->transComplete() && $removed;
+    }
+
     public function addVotes(int $id, int $delta): bool
     {
         $user = $this->find($id);

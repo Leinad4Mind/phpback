@@ -38,6 +38,7 @@ const props = defineProps<{
   baseUrl: string
   labels?: {
     comments?: string
+    deletedAccount?: string
     leaveComment?: string
     submit?: string
     submitting?: string
@@ -191,7 +192,8 @@ function getInitial(name: string) {
             {{ getInitial(comment.user) }}
           </div>
           <div>
-            <a :href="profileUrl(comment.userid)" class="font-semibold text-sm hover:underline text-foreground">{{ comment.user }}</a>
+            <a v-if="comment.user" :href="profileUrl(comment.userid)" class="font-semibold text-sm hover:underline text-foreground">{{ comment.user }}</a>
+            <span v-else class="font-semibold text-sm text-foreground">{{ props.labels?.deletedAccount || 'Deleted account' }}</span>
             <div class="text-xs text-muted-foreground">{{ comment.date }}</div>
           </div>
 

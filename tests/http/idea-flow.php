@@ -175,8 +175,9 @@ try {
         'attachment' => new CURLStringFile($image, 'shortcut.png', 'image/png'),
     ]);
     check(str_starts_with($user->redirectPath, '/profile/'), 'Idea submission did not redirect to the profile.');
+    $memberProfile = $user->redirectPath;
     $ideaLink = '~href="[^"]*/idea/([0-9]+)[^"]*"[^>]*>\s*' . preg_quote($title, '~') . '\s*</a>~';
-    $ideaId = (int) find($ideaLink, $user->get($user->redirectPath), 'Created idea missing from the profile.');
+    $ideaId = (int) find($ideaLink, $user->get($memberProfile), 'Created idea missing from the profile.');
     $ideaPath = '/idea/' . $ideaId;
     $editForm = $user->get('/editidea/' . $ideaId);
     $version = find('/name="version" value="([^"]+)"/', $editForm, 'Idea edit form is missing its version.');
@@ -209,6 +210,13 @@ try {
     $user->get($ideaPath);
     $unvote = json_decode($user->post('/action/unvote', ['id' => $vote['userVoteId']], true), true, flags: JSON_THROW_ON_ERROR);
     check($unvote['success'] && $unvote['totalVotes'] === 0, 'Withdrawing the vote did not restore the total.');
+
+    $memberId = (int) find('~^/profile/([0-9]+)~', $memberProfile, 'The member profile is missing.');
+    check(str_contains(html_entity_decode($admin->get('/profile/' . $memberId)), '"triggerText":"Delete account"'), 'The account deletion action is missing.');
+    $admin->post('/adminaction/deleteuser', ['id' => $memberId]);
+    check($admin->redirectPath === '/admin/users', 'Account deletion did not return to user management.');
+    check(str_contains($admin->get('/admin/users'), 'The account was deleted.'), 'The deleted account was not acknowledged.');
+    check(str_contains($user->get($ideaPath), 'Deleted account'), 'The idea did not retain its content under a deleted author.');
 
     echo "HTTP checks passed. Idea: {$ideaPath}; attachment: {$attachmentPath}" . PHP_EOL;
 } catch (Throwable $exception) {

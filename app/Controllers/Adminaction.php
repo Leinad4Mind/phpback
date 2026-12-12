@@ -77,6 +77,23 @@ class Adminaction extends BaseController
         return redirect()->to('admin/users');
     }
 
+    public function deleteuser()
+    {
+        $id = (int) $this->request->getPost('id');
+        if (! model(UserModel::class)->deleteAccount($id)) {
+            return redirect()->to('admin/users')->with('deleteUserError', true);
+        }
+
+        $this->log(str_replace('%s', "#{$id}", $this->lang('log_user_deleted')), 'system');
+        if ($id === current_user_id()) {
+            $this->clearRememberCookie();
+            phpback_logout();
+            return redirect()->to('/');
+        }
+
+        return redirect()->to('admin/users')->with('deleteUserSuccess', true);
+    }
+
     public function deletecomment()
     {
         $id = (int) $this->request->getPost('id');

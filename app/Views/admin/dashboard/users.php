@@ -10,6 +10,14 @@
     <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
         <?= esc($lang['error_user_cannot_be_banned']) ?>
     </p>
+<?php elseif (session('deleteUserError')): ?>
+    <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+        <?= esc($lang['error_delete_account']) ?>
+    </p>
+<?php elseif (session('deleteUserSuccess')): ?>
+    <p role="status" class="mb-6 rounded-md border bg-muted p-4 text-sm text-foreground">
+        <?= esc($lang['message_account_deleted']) ?>
+    </p>
 <?php endif; ?>
 
 <div data-vue-component="TabNav" data-props="<?= esc(json_encode([
@@ -49,11 +57,14 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <?php if (can_ban_user((int) $user->id, (int) $user->isadmin)): ?>
-                                <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
-                                    <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
-                                </a>
-                            <?php endif; ?>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <?php if (can_ban_user((int) $user->id, (int) $user->isadmin)): ?>
+                                    <a href="<?= base_url('admin/users/' . $user->id) ?>" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 h-8 px-3">
+                                        <?= esc($lang['label_ban_user'] ?? 'Ban User') ?>
+                                    </a>
+                                <?php endif; ?>
+                                <?= view('admin/dashboard/delete_account_action', ['account' => $user, 'lang' => $lang], ['saveData' => false]) ?>
+                            </div>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -104,14 +115,17 @@
                             </div>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <?php if (is_admin(3) || (int) $user->isadmin === 0): ?>
-                                <form method="post" action="<?= base_url('adminaction/unban') ?>">
-                                    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $user->id ?>">
-                                    <button type="submit" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3">
-                                        <?= esc($lang['label_disable_ban'] ?? 'Disable ban') ?>
-                                    </button>
-                                </form>
-                            <?php endif; ?>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <?php if (is_admin(3) || (int) $user->isadmin === 0): ?>
+                                    <form method="post" action="<?= base_url('adminaction/unban') ?>">
+                                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $user->id ?>">
+                                        <button type="submit" class="inline-flex items-center justify-center rounded-md text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 px-3">
+                                            <?= esc($lang['label_disable_ban'] ?? 'Disable ban') ?>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+                                <?= view('admin/dashboard/delete_account_action', ['account' => $user, 'lang' => $lang], ['saveData' => false]) ?>
+                            </div>
                         </td>
                     </tr>
                     <?php endforeach; ?>

@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'label_delete_account' => 'Apagar conta',
+    'label_deleted_account' => 'Conta apagada',
+    'text_confirm_delete_account' => 'Apagar definitivamente a conta de %s (#%d)? As ideias, os comentários e os votos já publicados serão preservados.',
+    'error_delete_account' => 'Não foi possível apagar a conta. A conta fundadora (#1) está protegida.',
+    'message_account_deleted' => 'A conta foi apagada.',
+    'log_user_deleted' => 'A conta %s foi apagada.',
     'error_banned' => 'Foi banido por %s dia(s)',
     'error_banned_inf' => 'Foi banido indefinidamente',
     'error_user_cannot_be_banned' => 'Não foi possível alterar a suspensão. A conta #1 está protegida e só administradores com acesso total podem suspender outros administradores.',

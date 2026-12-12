@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'label_delete_account' => 'Excluir conta',
+    'label_deleted_account' => 'Conta excluída',
+    'text_confirm_delete_account' => 'Excluir permanentemente a conta de %s (#%d)? As ideias, os comentários e os votos já publicados serão mantidos.',
+    'error_delete_account' => 'Não foi possível excluir a conta. A conta fundadora (#1) está protegida.',
+    'message_account_deleted' => 'A conta foi excluída.',
+    'log_user_deleted' => 'A conta %s foi excluída.',
     'error_banned' => 'Você foi banido por %s dia(s)',
     'error_banned_inf' => 'Você foi banido indefinidamente',
     'error_user_cannot_be_banned' => 'Não foi possível alterar a suspensão. A conta #1 está protegida e só administradores com acesso total podem suspender outros administradores.',

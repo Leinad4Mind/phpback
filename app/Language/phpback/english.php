@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'label_delete_account' => 'Delete account',
+    'label_deleted_account' => 'Deleted account',
+    'text_confirm_delete_account' => 'Permanently delete %s (#%d)? Published ideas, comments and votes will be kept.',
+    'error_delete_account' => 'The account could not be deleted. The founder account (#1) is protected.',
+    'message_account_deleted' => 'The account was deleted.',
+    'log_user_deleted' => 'Deleted account %s.',
     'error_banned' => 'You have been banned for %s days',
     'error_banned_inf' => 'You have been banned indefinitely',
     'error_user_cannot_be_banned' => 'The suspension could not be changed. Account #1 is protected and only full administrators can suspend other administrators.',

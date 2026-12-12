@@ -7,8 +7,10 @@ use App\Models\CommentModel;
 use App\Models\FlagModel;
 use App\Models\IdeaModel;
 use App\Models\LogModel;
+use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
+use App\Models\VoteModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -245,6 +247,51 @@ final class AdminTest extends CIUnitTestCase
 
         $session['userid'] = $moderator;
         $this->withSession($session)->get($profile)->assertDontSee('Ban user');
+    }
+
+    public function testOnlyFullAdministratorsCanDeleteAccountsExceptTheFounder(): void
+    {
+        $users = model(UserModel::class);
+        $manager = (int) $users->createUser('Manager', 'manager@example.com', 'secret123', 10, 2);
+        $admin = (int) $users->createUser('Other Admin', 'other-admin@example.com', 'secret123', 10, 3);
+        $managerSession = ['userid' => $manager] + $this->adminSession();
+        $otherAdminSession = ['userid' => $admin] + $this->adminSession();
+
+        $profile = $this->withSession($this->adminSession())->get('profile/' . $admin);
+        $this->assertStringContainsString('"triggerText":"Delete account"', html_entity_decode($profile->response()->getBody()));
+        $founderProfile = $this->withSession($otherAdminSession)->get('profile/' . $this->adminId);
+        $this->assertStringNotContainsString('"triggerText":"Delete account"', html_entity_decode($founderProfile->response()->getBody()));
+        $limitedProfile = $this->withSession($managerSession)->get('profile/' . $admin);
+        $this->assertStringNotContainsString('"triggerText":"Delete account"', html_entity_decode($limitedProfile->response()->getBody()));
+        $this->withSession($managerSession)->post('adminaction/deleteuser', ['id' => $admin])
+            ->assertRedirectTo(site_url('admin'));
+        $this->assertNotNull($users->findUser($admin));
+
+        $this->withSession($otherAdminSession)->post('adminaction/deleteuser', ['id' => $this->adminId])
+            ->assertRedirectTo(site_url('admin/users'));
+        $this->assertNotNull($users->findUser($this->adminId));
+
+        $category = model(CategoryModel::class)->addCategory('General', 'Description');
+        $ideas = model(IdeaModel::class);
+        $idea = $ideas->addIdea('Preserve this idea', 'A description long enough for an idea.', $admin, $category);
+        $ideas->approve($idea);
+        $comment = model(CommentModel::class)->add($idea, 'Preserve this comment', $admin);
+        $votes = model(VoteModel::class);
+        $this->assertTrue($votes->castVote($idea, $admin, 3));
+        $tokens = model(RememberTokenModel::class);
+        $cookie = $tokens->issue($admin);
+
+        $this->withSession($this->adminSession())->post('adminaction/deleteuser', ['id' => $admin])
+            ->assertRedirectTo(site_url('admin/users'));
+        $this->assertNull($users->findUser($admin));
+        $this->assertNull($tokens->verifyCookie($cookie));
+        $this->assertNotNull(model(CommentModel::class)->find($comment));
+        $this->assertSame(3, (int) $votes->forUserAndIdea($admin, $idea)->number);
+        $this->assertSame(3, (int) $ideas->find($idea)->votes);
+        $this->withSession($otherAdminSession)->get('admin/dashboard')->assertRedirectTo(site_url('admin'));
+        $this->withSession($otherAdminSession)->post('action/comment', ['idea_id' => $idea, 'content' => 'Removed account'])
+            ->assertRedirectTo(site_url('login'));
+        $this->withSession([])->get('idea/' . $idea)->assertSee('Deleted account');
     }
 
     /**

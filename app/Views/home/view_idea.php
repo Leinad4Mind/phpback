@@ -113,7 +113,11 @@
 
             <div class="flex items-center text-sm text-muted-foreground bg-muted/30 p-3 rounded-lg border border-dashed">
                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-                <a href="<?= base_url('profile/' . $idea->authorid . '/' . url_title((string) $idea->user, '-', true)) ?>" class="font-medium text-foreground hover:underline mr-1"><?= esc($idea->user) ?></a>
+                <?php if ($idea->user !== ''): ?>
+                    <a href="<?= base_url('profile/' . $idea->authorid . '/' . url_title((string) $idea->user, '-', true)) ?>" class="font-medium text-foreground hover:underline mr-1"><?= esc($idea->user) ?></a>
+                <?php else: ?>
+                    <span class="font-medium text-foreground mr-1"><?= esc($lang['label_deleted_account']) ?></span>
+                <?php endif; ?>
                 <span><?= esc($lang['text_shared_this_idea']) ?></span>
                 <span class="mx-2">&bull;</span>
                 <span><?= esc($idea->date) ?></span>
@@ -215,6 +219,7 @@
     'baseUrl' => base_url(),
     'labels' => [
         'comments' => $lang['label_comments'],
+        'deletedAccount' => $lang['label_deleted_account'],
         'leaveComment' => $lang['text_leave_comment'],
         'submit' => $lang['label_submit'],
         'submitting' => $lang['text_submitting'],
