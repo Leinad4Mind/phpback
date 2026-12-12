@@ -26,6 +26,10 @@ class Action extends BaseController
     ];
     private const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
+    /** Tags kept per idea, and the longest tag accepted. */
+    private const MAX_TAGS       = 10;
+    private const MAX_TAG_LENGTH = 50;
+
     public function register()
     {
         if (is_logged_in()) {
@@ -266,6 +270,17 @@ class Action extends BaseController
         if ($hasUpload && ($uploadError = $this->validateAttachment($file)) !== null) {
             return redirect()->to('postidea/' . $uploadError)->withInput();
         }
+        // Same limits as editing: upgraded installations can have a 255-byte TINYTEXT title.
+        if (mb_strlen($title) > 100 || strlen($title) > 255) {
+            return redirect()->to('postidea/errortitlelong')->withInput();
+        }
+        if (strlen($desc) > 65535) {
+            return redirect()->to('postidea/errordesclong')->withInput();
+        }
+        // Each idea emails the administrators: at most 5 at once, then one every 12 minutes.
+        if (! is_admin(1) && ! service('throttler')->check('newidea_' . $userId, 5, HOUR)) {
+            return redirect()->to('postidea/toomany')->withInput();
+        }
 
         $ideas  = model(IdeaModel::class);
         $ideaId = $ideas->addIdea($title, $desc, $userId, $catId);
@@ -279,7 +294,7 @@ class Action extends BaseController
         $tagsRaw = trim((string) $this->request->getPost('tags'));
         if ($tagsRaw !== '') {
             $tagModel = model(TagModel::class);
-            $tagIds   = $tagModel->getOrCreate(explode(',', $tagsRaw));
+            $tagIds   = $tagModel->getOrCreate($this->tagNames($tagsRaw));
             $tagModel->attachToIdea($ideaId, $tagIds);
         }
 
@@ -362,6 +377,15 @@ class Action extends BaseController
         $idea = model(IdeaModel::class)->getIdea($ideaId);
         if ($idea === null || ! $this->canViewIdea($idea)) {
             throw PageNotFoundException::forPageNotFound();
+        }
+
+        // Each comment emails the participants: at most 5 at once, then one a minute.
+        if (! is_admin(1) && ! service('throttler')->check('comment_' . $userId, 5, 5 * MINUTE)) {
+            if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
+                return $this->response->setStatusCode(429)->setJSON(['success' => false, 'error' => $this->lang('error_toomany'), 'csrfHash' => csrf_hash()]);
+            }
+
+            return redirect()->to($idea->url);
         }
 
         $id = model(CommentModel::class)->add($ideaId, $content, $userId);
@@ -555,6 +579,22 @@ class Action extends BaseController
         $message  = $template !== '' ? sprintf($template, $title, $idea->url) : "A new comment was posted on {$title}: {$idea->url}";
 
         $this->sendMail($message, sprintf((string) ($this->lang('log_commented') ?: 'New comment on #%s'), $ideaId), implode(', ', array_keys($emails)), true);
+    }
+
+    /**
+     * Comma-separated tags, trimmed: at most MAX_TAGS of them, and none longer
+     * than MAX_TAG_LENGTH characters.
+     *
+     * @return list<string>
+     */
+    private function tagNames(string $raw): array
+    {
+        $names = array_filter(
+            array_map('trim', explode(',', $raw)),
+            static fn (string $name): bool => $name !== '' && mb_strlen($name) <= self::MAX_TAG_LENGTH
+        );
+
+        return array_slice(array_values(array_unique(array_map('mb_strtolower', $names))), 0, self::MAX_TAGS);
     }
 
     /** The idea's page when the user may see it, otherwise the home page. */

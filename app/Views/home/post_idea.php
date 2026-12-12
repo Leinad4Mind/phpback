@@ -35,8 +35,11 @@
         <?php
             switch ($error) {
                 case 'errortitle': echo esc($lang['error_title']); break;
+                case 'errortitlelong': echo esc($lang['error_idea_title_too_long']); break;
                 case 'errorcat':   echo esc($lang['error_category']); break;
                 case 'errordesc':  echo esc($lang['error_description']); break;
+                case 'errordesclong': echo esc($lang['error_idea_description_too_long']); break;
+                case 'toomany':    echo esc($lang['error_toomany']); break;
                 case 'errorfile':
                 case 'errorsize':  echo esc($lang['error_upload']); break;
             }

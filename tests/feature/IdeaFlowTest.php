@@ -34,6 +34,8 @@ final class IdeaFlowTest extends CIUnitTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The shared throttler keeps the first test's cache; start each test afresh.
+        Services::resetSingle('throttler');
         cache()->clean();
         model(SettingModel::class)->insert(['name' => 'title', 'value' => 'PHPBack']);
         model(UserModel::class)->createUser('Founder', 'founder@example.com', 'secret123', 10, 3);
@@ -283,6 +285,52 @@ final class IdeaFlowTest extends CIUnitTestCase
     {
         $page->assertOK();
         $visible ? $page->assertSee($text) : $page->assertDontSee($text);
+    }
+
+    public function testNewIdeaEnforcesLengthAndTagLimits(): void
+    {
+        $post = fn (array $fields) => $this->withSession($this->session())->post('action/newidea', $fields + [
+            'title'       => 'A perfectly fine title',
+            'description' => 'A description long enough to be accepted.',
+            'category'    => $this->catId,
+        ]);
+
+        $post(['title' => str_repeat('t', 101)])->assertRedirectTo(site_url('postidea/errortitlelong'));
+        $post(['description' => str_repeat('d', 65536)])->assertRedirectTo(site_url('postidea/errordesclong'));
+        $this->assertNull(model(IdeaModel::class)->getLastIdea());
+
+        $tags = array_map(static fn (int $i): string => 'tag' . $i, range(1, 12));
+        $tags[] = str_repeat('x', 51);
+        $post(['tags' => implode(', ', array_merge(['Tag1'], $tags))]);
+
+        $saved = array_column(model(TagModel::class)->forIdea((int) model(IdeaModel::class)->getLastIdea()->id), 'name');
+        sort($saved);
+        $expected = array_map(static fn (int $i): string => 'tag' . $i, range(1, 10));
+        sort($expected);
+        $this->assertSame($expected, $saved);
+    }
+
+    public function testNewIdeasAndCommentsAreRateLimited(): void
+    {
+        for ($i = 1; $i <= 6; $i++) {
+            $result = $this->withSession($this->session())->post('action/newidea', [
+                'title'       => 'Rate limited idea number ' . $i,
+                'description' => 'A description long enough to be accepted.',
+                'category'    => $this->catId,
+            ]);
+        }
+        $result->assertRedirectTo(site_url('postidea/toomany'));
+        $this->assertSame(5, model(IdeaModel::class)->where('authorid', $this->userId)->countAllResults());
+
+        $ideaId = (int) model(IdeaModel::class)->getLastIdea()->id;
+        for ($i = 1; $i <= 6; $i++) {
+            $comment = $this->withSession($this->session())
+                ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+                ->post('action/comment', ['idea_id' => $ideaId, 'content' => 'Comment ' . $i]);
+        }
+        $comment->assertStatus(429);
+        $comment->assertJSONFragment(['success' => false]);
+        $this->assertSame(5, model(CommentModel::class)->where('ideaid', $ideaId)->countAllResults());
     }
 
     public function testCommentIncrementsCount(): void
