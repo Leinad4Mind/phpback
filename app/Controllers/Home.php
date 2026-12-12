@@ -8,6 +8,7 @@ use App\Models\CommentModel;
 use App\Models\IdeaModel;
 use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
+use App\Models\PasswordResetModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
@@ -289,6 +290,29 @@ class Home extends BaseController
         $data['googleEnabled']   = $this->googleEnabled();
 
         return $this->render('home/register', $data);
+    }
+
+    public function forgotPassword()
+    {
+        if (is_logged_in()) {
+            return redirect()->to('/');
+        }
+
+        return $this->render('home/forgot_password', $this->defaultData());
+    }
+
+    public function resetPassword(string $token)
+    {
+        $resets = model(PasswordResetModel::class);
+        if (! $resets->isAvailable() || $resets->peek($token) === null) {
+            return redirect()->to('login/resetinvalid');
+        }
+
+        $data          = $this->defaultData();
+        $data['token'] = $token;
+        $data['resetError'] = session('resetError');
+
+        return $this->render('home/reset_password', $data);
     }
 
     /**

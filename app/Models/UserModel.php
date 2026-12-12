@@ -200,9 +200,11 @@ class UserModel extends Model
         if ($removed) {
             model(RememberTokenModel::class, false, $this->db)->clearForUser($id);
             model(IdeaFollowerModel::class, false, $this->db)->deleteForUser($id);
-            $verifications = model(EmailVerificationModel::class, false, $this->db);
-            if ($verifications->isAvailable()) {
-                $verifications->clearForUser($id);
+            foreach ([EmailVerificationModel::class, PasswordResetModel::class] as $tokenModel) {
+                $tokens = model($tokenModel, false, $this->db);
+                if ($tokens->isAvailable()) {
+                    $tokens->clearForUser($id);
+                }
             }
         }
 

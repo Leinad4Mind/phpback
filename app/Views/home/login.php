@@ -50,6 +50,16 @@
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                 <?= esc($lang['error_google']) ?>
             </div>
+        <?php elseif ($error === 'resetsent' || $error === 'passwordreset'): ?>
+            <div class="bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-900 p-3 rounded-md mb-6 text-sm font-medium flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <?= esc($lang[$error === 'resetsent' ? 'message_reset_sent' : 'message_password_reset']) ?>
+            </div>
+        <?php elseif ($error === 'resetinvalid'): ?>
+            <div class="bg-destructive/10 text-destructive border border-destructive/20 p-3 rounded-md mb-6 text-sm font-medium flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                <?= esc($lang['error_reset_invalid']) ?>
+            </div>
         <?php endif; ?>
 
         <form name="login-form" action="<?= base_url('action/login') ?>" method="POST" class="space-y-4">
@@ -69,6 +79,9 @@
                     'autocomplete' => 'current-password',
                     'lang' => $lang,
                 ], ['saveData' => false]) ?>
+                <div class="text-right text-sm">
+                    <a href="<?= esc(site_url('forgot-password'), 'attr') ?>" class="text-primary hover:underline"><?= esc($lang['label_forgot_password']) ?></a>
+                </div>
             </div>
             
             <div class="pt-2">

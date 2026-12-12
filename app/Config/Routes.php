@@ -88,6 +88,11 @@ $routes->post('action/register', 'Action::register');
 $routes->post('action/login', 'Action::login');
 // Emailed confirmation link: a GET by nature, guarded by its single-use token.
 $routes->get('verify-email/(:segment)', 'Action::verifyEmail/$1');
+// Password recovery: ask for a link by email, then choose a new password.
+$routes->get('forgot-password', 'Home::forgotPassword');
+$routes->post('action/forgot-password', 'Action::forgotPassword');
+$routes->get('reset-password/(:segment)', 'Home::resetPassword/$1');
+$routes->post('action/reset-password', 'Action::resetPassword');
 
 // Authenticated user actions (require a logged-in session)
 $routes->group('action', ['filter' => 'login'], static function (RouteCollection $routes): void {

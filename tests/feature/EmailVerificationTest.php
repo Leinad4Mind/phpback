@@ -10,13 +10,13 @@ use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
 use CodeIgniter\Config\Services;
-use CodeIgniter\Email\Email;
 use CodeIgniter\HTTP\Response;
 use CodeIgniter\HTTP\URI;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\App;
+use Tests\Support\CapturesMail;
 use Tests\Support\QueuedMockCURLRequest;
 
 /**
@@ -27,21 +27,18 @@ use Tests\Support\QueuedMockCURLRequest;
  */
 final class EmailVerificationTest extends CIUnitTestCase
 {
+    use CapturesMail;
     use DatabaseTestTrait;
     use FeatureTestTrait;
 
     protected $refresh   = true;
     protected $namespace = 'App';
 
-    /** @var list<array{to: string, subject: string, message: string}> */
-    private array $mails = [];
-
     protected function setUp(): void
     {
         parent::setUp();
         Services::resetSingle('throttler');
         cache()->clean();
-        $this->mails = [];
         $this->captureMail();
     }
 
@@ -236,33 +233,5 @@ final class EmailVerificationTest extends CIUnitTestCase
 
         return $this->withSession(['oauth2_state' => 's', 'oauth2_verifier' => 'v'])
             ->get('auth/google/callback', ['state' => 's', 'code' => 'abc']);
-    }
-
-    /** Replaces the mailer with one that records every message instead of sending it. */
-    private function captureMail(): void
-    {
-        $mail    = $this->createMock(Email::class);
-        $current = [];
-        foreach (['clear', 'initialize', 'setFrom', 'setBCC'] as $method) {
-            $mail->method($method)->willReturn($mail);
-        }
-        $mail->method('setTo')->willReturnCallback(static function ($to) use (&$current, $mail) {
-            $current['to'] = (string) $to;
-            return $mail;
-        });
-        $mail->method('setSubject')->willReturnCallback(static function (string $subject) use (&$current, $mail) {
-            $current['subject'] = $subject;
-            return $mail;
-        });
-        $mail->method('setMessage')->willReturnCallback(static function (string $message) use (&$current, $mail) {
-            $current['message'] = $message;
-            return $mail;
-        });
-        $mail->method('send')->willReturnCallback(function () use (&$current): bool {
-            $this->mails[] = $current;
-            $current       = [];
-            return true;
-        });
-        Services::injectMock('email', $mail);
     }
 }

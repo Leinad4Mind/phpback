@@ -1,0 +1,139 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\PasswordResetModel;
+use App\Models\RememberTokenModel;
+use App\Models\UserModel;
+use CodeIgniter\Config\Services;
+use CodeIgniter\Test\CIUnitTestCase;
+use CodeIgniter\Test\DatabaseTestTrait;
+use CodeIgniter\Test\FeatureTestTrait;
+use Tests\Support\CapturesMail;
+
+/**
+ * @internal
+ */
+final class PasswordResetTest extends CIUnitTestCase
+{
+    use CapturesMail;
+    use DatabaseTestTrait;
+    use FeatureTestTrait;
+
+    protected $refresh   = true;
+    protected $namespace = 'App';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Services::resetSingle('throttler');
+        cache()->clean();
+        $this->captureMail();
+    }
+
+    protected function tearDown(): void
+    {
+        Services::resetSingle('email');
+        parent::tearDown();
+    }
+
+    public function testLoginPageLeadsToTheRecoveryForm(): void
+    {
+        $this->withSession([])->get('login')->assertSee('Forgot your password?');
+        $this->withSession([])->get('forgot-password')->assertSee('we will send you a link to choose a new password');
+    }
+
+    public function testTheAnswerDoesNotRevealWhetherAnAccountExists(): void
+    {
+        $this->withSession([])->post('action/forgot-password', ['email' => 'nobody@example.com'])
+            ->assertRedirectTo(site_url('login/resetsent'));
+        $this->assertSame([], $this->mails);
+
+        model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+        $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com'])
+            ->assertRedirectTo(site_url('login/resetsent'));
+        $this->assertCount(1, $this->mails);
+        $this->withSession([])->get('login/resetsent')->assertSee('If an account uses that address');
+    }
+
+    public function testALinkSetsTheNewPasswordOnceAndEndsOtherSessions(): void
+    {
+        $users  = model(UserModel::class);
+        $id     = (int) $users->createUser('Member', 'member@example.com', 'secret123', 10);
+        $remember = model(RememberTokenModel::class)->issue($id);
+        $oldSession = [
+            'isLoggedIn' => true, 'userid' => $id, 'username' => 'Member', 'email' => 'member@example.com',
+            'isadmin' => 0, 'auth_stamp' => phpback_auth_stamp($users->find($id)),
+        ];
+        $token = $this->requestLink('member@example.com');
+
+        $this->withSession([])->get('reset-password/' . $token)->assertSee('Choose a new password');
+
+        // Mistakes send the person back to the form without using up the link.
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'short', 'rnew' => 'short'])
+            ->assertSessionHas('resetError', 'error_password');
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen124'])
+            ->assertSessionHas('resetError', 'error_passwords');
+        $this->withSession()->get('reset-password/' . $token)->assertSee('Passwords do not match');
+
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen123'])
+            ->assertRedirectTo(site_url('login/passwordreset'));
+
+        $this->assertNotNull($users->attemptLogin('member@example.com', 'chosen123'));
+        $this->assertNull($users->attemptLogin('member@example.com', 'secret123'));
+        $this->assertTrue(UserModel::isEmailVerified($users->find($id)), 'opening the link proves the address');
+        $this->assertNull(model(RememberTokenModel::class)->verifyCookie($remember));
+        $this->withSession($oldSession)->get('postidea')->assertRedirectTo(site_url('login'));
+
+        $this->withSession([])->get('reset-password/' . $token)->assertRedirectTo(site_url('login/resetinvalid'));
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'again1234', 'rnew' => 'again1234'])
+            ->assertRedirectTo(site_url('login/resetinvalid'));
+        $this->assertNotNull($users->attemptLogin('member@example.com', 'chosen123'));
+    }
+
+    public function testExpiredLinksAreRefused(): void
+    {
+        $id    = (int) model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+        $token = $this->requestLink('member@example.com');
+        model(PasswordResetModel::class)->where('user_id', $id)->set('expires', date('Y-m-d H:i:s', time() - 60))->update();
+
+        $this->withSession([])->get('reset-password/' . $token)->assertRedirectTo(site_url('login/resetinvalid'));
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen123'])
+            ->assertRedirectTo(site_url('login/resetinvalid'));
+        $this->assertNotNull(model(UserModel::class)->attemptLogin('member@example.com', 'secret123'));
+    }
+
+    public function testAnAccountWithoutPasswordCanChooseOne(): void
+    {
+        $users = model(UserModel::class);
+        $id    = (int) $users->createUser('Google Member', 'google@example.com', 'secret123', 10);
+        $users->removePassword($id);
+
+        $token = $this->requestLink('google@example.com');
+        $this->withSession([])->post('action/reset-password', ['token' => $token, 'new' => 'chosen123', 'rnew' => 'chosen123']);
+
+        $this->assertNotNull($users->attemptLogin('google@example.com', 'chosen123'));
+    }
+
+    public function testAMailboxGetsAtMostThreeLinksAnHour(): void
+    {
+        model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+
+        for ($i = 1; $i <= 4; $i++) {
+            $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com'])
+                ->assertRedirectTo(site_url('login/resetsent'));
+        }
+
+        $this->assertCount(3, $this->mails);
+    }
+
+    private function requestLink(string $email): string
+    {
+        $this->withSession([])->post('action/forgot-password', ['email' => $email]);
+        $mail = end($this->mails);
+        $this->assertSame($email, $mail['to']);
+        $this->assertSame(1, preg_match('~/reset-password/([0-9a-f]{32}-[0-9a-f]{64})~', $mail['message'], $link));
+
+        return $link[1];
+    }
+}

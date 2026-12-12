@@ -8,6 +8,7 @@ use App\Models\EmailVerificationModel;
 use App\Models\IdeaModel;
 use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
+use App\Models\PasswordResetModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
@@ -209,6 +210,75 @@ class Action extends BaseController
         $this->sendMail($body, ($this->lang('label_change_password') ?: 'Password changed') . " - {$title}", $user->email);
 
         return redirect()->to($back)->with('message', 'passwordchanged')->withCookies();
+    }
+
+    /**
+     * Emails a link to choose a new password. The answer is the same whether
+     * or not an account uses the address, so it reveals nothing.
+     */
+    public function forgotPassword()
+    {
+        if (! service('throttler')->check(md5('forgot_' . $this->request->getIPAddress()), 5, HOUR)) {
+            return redirect()->to('login/toomany');
+        }
+
+        $resets = model(PasswordResetModel::class);
+        $email  = trim((string) $this->request->getPost('email'));
+        $user   = filter_var($email, FILTER_VALIDATE_EMAIL) ? model(UserModel::class)->findByEmail($email) : null;
+
+        // At most 3 links an hour per account, so nobody can flood a mailbox.
+        if ($user !== null && $resets->isAvailable() && service('throttler')->check('forgot_user_' . $user->id, 3, HOUR)) {
+            $title = (string) (model(SettingModel::class)->get('title') ?: 'PHPBack');
+            $link  = site_url('reset-password/' . $resets->issue((int) $user->id));
+            $this->sendMail(
+                sprintf($this->lang('mail_reset_body'), $title, $link),
+                sprintf($this->lang('mail_reset_subject'), $title),
+                (string) $user->email
+            );
+        }
+
+        return redirect()->to('login/resetsent');
+    }
+
+    /**
+     * Sets the new password from a valid link. Opening the link proves the
+     * address, so it is confirmed too; every session and remember-me token of
+     * the account ends, as after any password change.
+     */
+    public function resetPassword()
+    {
+        if (! service('throttler')->check(md5('reset_' . $this->request->getIPAddress()), 8, MINUTE)) {
+            return redirect()->to('login/toomany');
+        }
+
+        $resets = model(PasswordResetModel::class);
+        $token  = (string) $this->request->getPost('token');
+        $new    = (string) $this->request->getPost('new');
+        $back   = redirect()->to('reset-password/' . rawurlencode($token));
+
+        if (! $resets->isAvailable() || $resets->peek($token) === null) {
+            return redirect()->to('login/resetinvalid');
+        }
+        // Check the new password first, so a typo does not use up the link.
+        if (mb_strlen($new) < 6) {
+            return $back->with('resetError', 'error_password');
+        }
+        if ($new !== (string) $this->request->getPost('rnew')) {
+            return $back->with('resetError', 'error_passwords');
+        }
+
+        $userId = $resets->consume($token);
+        $users  = model(UserModel::class);
+        if ($userId === null || ! $users->updatePassword($userId, $new)) {
+            return redirect()->to('login/resetinvalid');
+        }
+        $users->markEmailVerified($userId);
+        model(RememberTokenModel::class)->clearForUser($userId);
+        if (current_user_id() === $userId) {
+            phpback_logout();
+        }
+
+        return redirect()->to('login/passwordreset');
     }
 
     /** Confirms the address from the emailed link; works signed in or not. */
