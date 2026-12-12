@@ -1,0 +1,45 @@
+# A single pod owns the writable volume and runs migrations before serving traffic.
+image:
+  php:
+    repository: ghcr.io/leinad4mind/phpback
+    tag: ""
+    pullPolicy: IfNotPresent
+  nginx:
+    repository: nginx
+    tag: 1.28-alpine
+    pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+app:
+  # With an Ingress, defaults to its host and TLS setting.
+  baseURL: ""
+  extraEnv: []
+
+database:
+  # DB_HOST, DB_NAME, DB_USER and DB_PASSWORD are required.
+  # Other DB_* keys from the existing Uservoice Secret are optional.
+  existingSecret: uservoice-secrets
+  migrate: true
+
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  size: 1Gi
+  subPath: ""
+
+service:
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tls:
+    enabled: false
+    secretName: ""
+
+resources:
+  php: {}
+  nginx: {}

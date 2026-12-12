@@ -68,6 +68,10 @@ GitHub Actions also builds the ZIP and attaches it to published releases.
 GitHub's automatically generated `Source code (zip)` and
 `Source code (tar.gz)` downloads contain the tracked repository files.
 
+## Kubernetes
+
+For Kubernetes, use the [PHPBack Helm chart](helm/phpback/README.md) with the matching release image and an existing database Secret.
+
 ## Local Docker lab
 
 Run PHPBack on PHP 8.2–8.5 with MariaDB, open the installer in a browser,
