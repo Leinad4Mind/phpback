@@ -270,7 +270,7 @@ return [
     'label_appearance_reset_logo' => 'Restore default logo',
     'label_appearance_reset_css' => 'Restore default theme',
     'label_appearance_download_css' => 'Download active CSS',
-    'label_appearance_css_example' => 'Example CSS for light and dark colours',
+    'label_appearance_download_css_example' => 'Download example CSS',
     'label_open_installer' => 'Open the installer',
     'text_appearance_logo' => 'SVG, PNG, JPEG, WebP or GIF, up to 1 MB.',
     'text_appearance_css' => 'A UTF-8 CSS file, up to 128 KB. Applies to the public site and the admin panel. The admin sign-in and system settings use the default stylesheet.',

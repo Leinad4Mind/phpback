@@ -40,10 +40,17 @@
                             <img src="<?= esc($customLogoUrl ?? base_url('img/phpback.svg'), 'attr') ?>"
                                 alt="<?= esc($lang['label_appearance_logo'], 'attr') ?>" class="h-12 max-w-full object-contain">
                         </div>
-                    <?php elseif ($asset['active'] !== null): ?>
-                        <a href="<?= esc($customCssUrl, 'attr') ?>" download="phpback-theme.css" class="inline-block text-sm font-medium underline">
-                            <?= esc($lang['label_appearance_download_css']) ?>
-                        </a>
+                    <?php else: ?>
+                        <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
+                            <a href="<?= esc(base_url('themes/phpback-theme-example.css'), 'attr') ?>" download="phpback-theme-example.css" class="underline">
+                                <?= esc($lang['label_appearance_download_css_example']) ?>
+                            </a>
+                            <?php if ($customCssUrl !== null): ?>
+                                <a href="<?= esc($customCssUrl, 'attr') ?>" download="phpback-theme.css" class="underline">
+                                    <?= esc($lang['label_appearance_download_css']) ?>
+                                </a>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
 
                     <form method="post" enctype="multipart/form-data" action="<?= site_url('adminaction/appearance/' . $kind) ?>" class="space-y-4">
@@ -67,21 +74,6 @@
                             <?php endif; ?>
                         </div>
                     </form>
-
-                    <?php if ($kind === 'theme'): ?>
-                        <details class="text-sm text-muted-foreground">
-                            <summary class="cursor-pointer"><?= esc($lang['label_appearance_css_example']) ?></summary>
-                            <pre class="mt-2 overflow-x-auto rounded-md bg-muted p-3"><code>:root {
-  --primary: 173 80% 29%;
-  --primary-foreground: 0 0% 100%;
-}
-
-.dark {
-  --primary: 172 66% 57%;
-  --primary-foreground: 222 47% 11%;
-}</code></pre>
-                        </details>
-                    <?php endif; ?>
                 </section>
             <?php endforeach; ?>
         </div>

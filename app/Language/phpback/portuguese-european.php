@@ -270,7 +270,7 @@ return [
     'label_appearance_reset_logo' => 'Repor logótipo original',
     'label_appearance_reset_css' => 'Repor tema original',
     'label_appearance_download_css' => 'Descarregar o CSS ativo',
-    'label_appearance_css_example' => 'Exemplo de CSS para os modos claro e escuro',
+    'label_appearance_download_css_example' => 'Descarregar CSS de exemplo',
     'label_open_installer' => 'Abrir o instalador',
     'text_appearance_logo' => 'SVG, PNG, JPEG, WebP ou GIF, até 1 MB.',
     'text_appearance_css' => 'Um ficheiro CSS em UTF-8, até 128 KB. Aplica-se ao site público e ao painel de administração. A entrada do administrador e as definições do sistema usam os estilos originais.',

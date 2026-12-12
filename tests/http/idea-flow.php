@@ -109,14 +109,17 @@ try {
     $logoPath = '/appearance/logo';
     $themePath = '/appearance/theme';
     $logo = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>';
-    $css = ':root { --primary: 173 80% 29%; } .dark { --primary: 172 66% 57%; }';
 
     check(str_contains(html_entity_decode($admin->get('/admin/dashboard')), '/img/phpback.svg'), 'The panel is missing its default logo.');
-    check(str_contains($admin->get($appearancePath), 'id="appearance-panel" class="block"'), 'The Appearance tab is not selected.');
+    $appearance = $admin->get($appearancePath);
+    check(str_contains($appearance, 'id="appearance-panel" class="block"'), 'The Appearance tab is not selected.');
+    $examplePath = find('~href="[^"]*(/themes/phpback-theme-example\.css)" download="phpback-theme-example\.css"~', $appearance, 'The template download is missing.');
+    $css = $user->get($examplePath);
+    check(str_starts_with($user->contentType, 'text/css') && str_contains($css, ':root') && str_contains($css, '.dark'), 'The template is not served as a stylesheet with both palettes.');
     $admin->post('/adminaction/appearance/logo', ['asset' => new CURLStringFile($logo, 'logo.svg', 'image/svg+xml')]);
     check($admin->redirectPath === '/admin/system' && $admin->redirectQuery === 'tab=appearance', 'The logo upload did not return to Appearance.');
     $admin->get($appearancePath);
-    $admin->post('/adminaction/appearance/theme', ['asset' => new CURLStringFile($css, 'theme.css', 'text/css')]);
+    $admin->post('/adminaction/appearance/theme', ['asset' => new CURLStringFile($css, basename($examplePath), 'text/css')]);
     check(str_contains($admin->get($appearancePath), 'Download active CSS'), 'The active theme is missing from Appearance.');
     check($user->get($logoPath) === $logo && $user->contentType === 'image/svg+xml', 'The logo is not served as the uploaded image.');
     check(str_contains($user->headers['content-security-policy'] ?? '', 'sandbox'), 'Direct access to an uploaded SVG is not sandboxed.');
