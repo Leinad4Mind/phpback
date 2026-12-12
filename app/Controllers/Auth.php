@@ -2,7 +2,9 @@
 
 namespace App\Controllers;
 
+use App\Models\EmailVerificationModel;
 use App\Models\LogModel;
+use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -104,10 +106,12 @@ class Auth extends BaseController
 
         if ($user === null) {
             $existing = $users->findByEmail($email);
+            if ($existing !== null && ($existing->google_id ?? null) !== null) {
+                // Already linked to a different Google account.
+                return $this->fail('email belongs to an account linked to another Google identity');
+            }
             if ($existing !== null) {
-                // Google verified ownership of this address: link the accounts.
-                $users->linkGoogle((int) $existing->id, $sub);
-                $user = $existing;
+                $user = $this->linkExistingAccount($existing, $sub);
             } else {
                 $user = $this->registerGoogleUser($sub, $email, (string) ($info['name'] ?? ''));
                 if ($user === null) {
@@ -183,8 +187,46 @@ class Auth extends BaseController
     }
 
     /**
-     * Mirrors Action::register() defaults; the random password keeps password
-     * login effectively disabled for the account until it is reset.
+     * Links Google to the account that has its (Google-verified) address.
+     *
+     * A confirmed account keeps its password. An unconfirmed one may have been
+     * registered by someone else with this address, so its password is
+     * removed, its remember-me tokens revoked and, as the password hash
+     * changes, every other session signed out; the owner is told by email.
+     */
+    private function linkExistingAccount(object $user, string $sub): object
+    {
+        $users  = model(UserModel::class);
+        $userId = (int) $user->id;
+        $users->linkGoogle($userId, $sub);
+
+        if (! UserModel::isEmailVerified($user)) {
+            $hadPassword = UserModel::hasPassword($user);
+            $users->markEmailVerified($userId);
+            $users->removePassword($userId);
+            model(RememberTokenModel::class)->clearForUser($userId);
+            $verifications = model(EmailVerificationModel::class);
+            if ($verifications->isAvailable()) {
+                $verifications->clearForUser($userId);
+            }
+
+            if ($hadPassword) {
+                $lang  = $this->langArray();
+                $title = (string) (model(SettingModel::class)->get('title') ?: 'PHPBack');
+                $this->sendMail(
+                    sprintf($lang['mail_google_linked_body'], $title, base_url('profile/' . $userId)),
+                    sprintf($lang['mail_google_linked_subject'], $title),
+                    (string) $user->email
+                );
+            }
+        }
+
+        return $users->findUser($userId);
+    }
+
+    /**
+     * Mirrors Action::register() defaults. Google verified the address, and
+     * the account has no password until its owner sets one from the profile.
      */
     private function registerGoogleUser(string $sub, string $email, string $name): ?object
     {
@@ -199,6 +241,8 @@ class Auth extends BaseController
             return null;
         }
         $users->linkGoogle((int) $newId, $sub);
+        $users->removePassword((int) $newId);
+        $users->markEmailVerified((int) $newId);
 
         $lang = $this->langArray();
         model(LogModel::class)->add((($lang['log_user_registered'] ?? '') ?: 'New user') . ": {$name}({$email})", 'general', 0);

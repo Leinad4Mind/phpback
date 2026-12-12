@@ -12,7 +12,7 @@ class UserModel extends Model
     protected $primaryKey    = 'id';
     protected $returnType    = 'object';
     protected $useTimestamps = false;
-    protected $allowedFields = ['name', 'email', 'pass', 'votes', 'isadmin', 'banned', 'role_id', 'google_id'];
+    protected $allowedFields = ['name', 'email', 'pass', 'votes', 'isadmin', 'banned', 'role_id', 'google_id', 'email_verified_at'];
 
     public function findUser(int $id): ?object
     {
@@ -80,6 +80,38 @@ class UserModel extends Model
     public function updatePassword(int $id, string $newPassword): bool
     {
         return $this->update($id, ['pass' => password_hash($newPassword, PASSWORD_DEFAULT)]);
+    }
+
+    /**
+     * Leaves the account without a password: it signs in with Google until
+     * one is set from the profile. An empty hash never verifies.
+     */
+    public function removePassword(int $id): bool
+    {
+        return $this->update($id, ['pass' => '']);
+    }
+
+    public static function hasPassword(object $user): bool
+    {
+        return (string) $user->pass !== '';
+    }
+
+    /** True once the address is confirmed; before the upgrade adds the column, every account counts as confirmed. */
+    public static function isEmailVerified(object $user): bool
+    {
+        return ! property_exists($user, 'email_verified_at') || $user->email_verified_at !== null;
+    }
+
+    public function markEmailVerified(int $id): bool
+    {
+        // Until the upgrade adds the column every account counts as confirmed.
+        // (The row tells; fieldExists() can answer from a stale cache right after a migration.)
+        $user = $this->find($id);
+        if ($user === null || ! property_exists($user, 'email_verified_at')) {
+            return $user !== null;
+        }
+
+        return $this->update($id, ['email_verified_at' => date('Y-m-d H:i:s')]);
     }
 
     /**
@@ -168,6 +200,10 @@ class UserModel extends Model
         if ($removed) {
             model(RememberTokenModel::class, false, $this->db)->clearForUser($id);
             model(IdeaFollowerModel::class, false, $this->db)->deleteForUser($id);
+            $verifications = model(EmailVerificationModel::class, false, $this->db);
+            if ($verifications->isAvailable()) {
+                $verifications->clearForUser($id);
+            }
         }
 
         return $this->db->transComplete() && $removed;

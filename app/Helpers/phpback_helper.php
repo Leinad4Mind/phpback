@@ -99,9 +99,10 @@ if (! function_exists('phpback_sync_role')) {
     {
         $level = (int) $user->isadmin;
         session()->set([
-            'isadmin' => $level,
-            'role_id' => (int) ($user->role_id ?? 0),
-            'role'    => $level > 0 ? 'Admin' : 'User',
+            'isadmin'        => $level,
+            'role_id'        => (int) ($user->role_id ?? 0),
+            'role'           => $level > 0 ? 'Admin' : 'User',
+            'email_verified' => UserModel::isEmailVerified($user),
         ]);
     }
 }

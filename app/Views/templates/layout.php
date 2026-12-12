@@ -72,6 +72,25 @@
         </div>
     </header>
 
+    <?php $emailVerification = session('emailVerification'); ?>
+    <?php if (is_string($emailVerification) || (is_logged_in() && session('email_verified') === false)): ?>
+    <div class="container mx-auto px-4 pt-6 space-y-3">
+        <?php if (is_string($emailVerification) && isset($lang[$emailVerification])): ?>
+            <p role="status" class="rounded-md border p-4 text-sm <?= str_starts_with($emailVerification, 'error_') ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-primary/20 bg-primary/5 text-foreground' ?>">
+                <?= esc($lang[$emailVerification]) ?>
+            </p>
+        <?php endif; ?>
+        <?php if (is_logged_in() && session('email_verified') === false && $emailVerification !== 'message_confirmation_sent'): ?>
+            <form method="post" action="<?= esc(site_url('action/resend-verification'), 'attr') ?>"
+                  class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+                <?= csrf_field() ?>
+                <span><?= esc(sprintf($lang['text_email_unverified'], (string) session('email'))) ?></span>
+                <button type="submit" class="cursor-pointer font-medium underline hover:no-underline"><?= esc($lang['label_resend_confirmation']) ?></button>
+            </form>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
     <!-- Main Content Area -->
     <main class="container mx-auto px-4 py-8 flex-1 flex flex-col md:flex-row gap-8">
 

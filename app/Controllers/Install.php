@@ -85,7 +85,11 @@ class Install extends BaseController
                 }
 
                 $votes = (int) (model(SettingModel::class)->get('maxvotes') ?: 10);
-                $users->createUser($name, $email, $pass, $votes, 3, 1);
+                // The person installing the site owns the administrator address.
+                $adminId = $users->createUser($name, $email, $pass, $votes, 3, 1);
+                if ($adminId !== false) {
+                    $users->markEmailVerified((int) $adminId);
+                }
             }
 
             $title = trim((string) $this->request->getPost('site_title'));

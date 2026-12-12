@@ -86,6 +86,8 @@ $routes->post('home/search', 'Home::search');
  */
 $routes->post('action/register', 'Action::register');
 $routes->post('action/login', 'Action::login');
+// Emailed confirmation link: a GET by nature, guarded by its single-use token.
+$routes->get('verify-email/(:segment)', 'Action::verifyEmail/$1');
 
 // Authenticated user actions (require a logged-in session)
 $routes->group('action', ['filter' => 'login'], static function (RouteCollection $routes): void {
@@ -94,6 +96,7 @@ $routes->group('action', ['filter' => 'login'], static function (RouteCollection
     $routes->post('unvote', 'Action::unvote');
     $routes->post('follow-idea/(:num)', 'Action::followIdea/$1');
     $routes->post('changepassword', 'Action::changepassword');
+    $routes->post('resend-verification', 'Action::resendVerification');
     $routes->post('newidea', 'Action::newidea');
     $routes->post('preview-idea', 'Action::previewIdea');
     $routes->post('editidea/(:num)', 'Action::editIdea/$1');

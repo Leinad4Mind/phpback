@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\AppearanceAssetModel;
 use App\Models\CategoryModel;
+use App\Models\EmailVerificationModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
@@ -197,6 +198,25 @@ abstract class BaseController extends Controller
             model(RememberTokenModel::class)->clearCookie($cookie);
         }
         $this->response->deleteCookie('phpback_remember', '', '/');
+    }
+
+    /** Emails the account a fresh confirmation link, replacing any earlier one. */
+    protected function sendVerificationEmail(object $user): bool
+    {
+        $verifications = model(EmailVerificationModel::class);
+        if (! $verifications->isAvailable()) {
+            return false;
+        }
+
+        $lang  = $this->langArray();
+        $title = (string) (model(SettingModel::class)->get('title') ?: 'PHPBack');
+        $link  = site_url('verify-email/' . $verifications->issue((int) $user->id));
+
+        return $this->sendMail(
+            sprintf($lang['mail_verify_body'], $title, $link),
+            sprintf($lang['mail_verify_subject'], $title),
+            (string) $user->email
+        );
     }
 
     protected function sendMail(string $message, string $subject, string $recipients, bool $blindCopy = false): bool

@@ -130,6 +130,7 @@
     <div id="change-password-panel" class="settings-panel hidden max-w-sm">
         <form name="password-change-form" method="post" action="<?= base_url('action/changepassword') ?>" onsubmit="return validatePasswordForm()" class="space-y-4">
             <?= csrf_field() ?>
+            <?php if (\App\Models\UserModel::hasPassword($user)): ?>
             <div class="space-y-2">
                 <label for="OldPassword" class="text-sm font-medium leading-none"><?= esc($lang['form_password_old']) ?></label>
                 <?= view('components/password_input', [
@@ -139,6 +140,9 @@
                     'lang' => $lang,
                 ], ['saveData' => false]) ?>
             </div>
+            <?php else: ?>
+            <p class="text-sm text-muted-foreground"><?= esc($lang['text_no_password_set']) ?></p>
+            <?php endif; ?>
             <div class="space-y-2">
                 <label for="NewPassword" class="text-sm font-medium leading-none flex justify-between">
                     <?= esc($lang['form_password_new']) ?>

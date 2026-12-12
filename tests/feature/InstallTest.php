@@ -42,6 +42,8 @@ final class InstallTest extends CIUnitTestCase
         $this->assertNotEmpty($admins);
         $this->assertSame('boss@example.com', $admins[0]->email);
         $this->assertSame(3, (int) $admins[0]->isadmin);
+        $this->assertTrue(UserModel::isEmailVerified($admins[0]), 'the installing admin owns the address');
+        $this->assertNotNull($admins[0]->email_verified_at);
 
         // Seeded settings + applied title
         $this->assertSame('My Feedback', model(SettingModel::class)->get('title'));

@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+/**
+ * Single-use email confirmation tokens.
+ *
+ * The link carries `selector-validator`; only a SHA-256 hash of the
+ * validator is stored and it is compared with hash_equals(). Issuing a new
+ * token replaces the account's earlier ones, and using one removes them all.
+ */
+class EmailVerificationModel extends Model
+{
+    public const LIFETIME_HOURS = 48;
+
+    protected $table         = 'email_verifications';
+    protected $primaryKey    = 'id';
+    protected $returnType    = 'object';
+    protected $useTimestamps = false;
+    protected $allowedFields = ['user_id', 'selector', 'hashed_validator', 'expires'];
+
+    public function isAvailable(): bool
+    {
+        return $this->db->tableExists($this->table);
+    }
+
+    /** Issues a token for the account and returns the value for the link. */
+    public function issue(int $userId): string
+    {
+        $selector  = bin2hex(random_bytes(16));
+        $validator = bin2hex(random_bytes(32));
+
+        $this->clearForUser($userId);
+        $this->insert([
+            'user_id'          => $userId,
+            'selector'         => $selector,
+            'hashed_validator' => hash('sha256', $validator),
+            'expires'          => date('Y-m-d H:i:s', time() + 3600 * self::LIFETIME_HOURS),
+        ]);
+
+        return $selector . '-' . $validator;
+    }
+
+    /** Returns the account a valid token belongs to, consuming it; null otherwise. */
+    public function consume(string $token): ?int
+    {
+        if (preg_match('/\A([0-9a-f]{32})-([0-9a-f]{64})\z/', $token, $parts) !== 1) {
+            return null;
+        }
+
+        $row = $this->where('selector', $parts[1])->first();
+        if ($row === null || ! hash_equals($row->hashed_validator, hash('sha256', $parts[2]))) {
+            return null;
+        }
+
+        $userId = (int) $row->user_id;
+        $this->clearForUser($userId);
+
+        return strtotime($row->expires) >= time() ? $userId : null;
+    }
+
+    public function clearForUser(int $userId): void
+    {
+        $this->where('user_id', $userId)->delete();
+    }
+}

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\AttachmentModel;
 use App\Models\CommentModel;
+use App\Models\EmailVerificationModel;
 use App\Models\IdeaModel;
 use App\Models\IdeaFollowerModel;
 use App\Models\LogModel;
@@ -71,9 +72,8 @@ class Action extends BaseController
 
         model(LogModel::class)->add(($this->lang('log_user_registered') ?: 'New user') . ": {$name}({$email})", 'general', 0);
 
-        $title   = (string) ($settings->get('title') ?: 'PHPBack');
-        $message = "Welcome to our feedback: {$title}\n\nYour account has been created for {$email}.\n\nPlease log in here: " . base_url('login') . "\n";
-        $this->sendMail($message, "New account - {$title}", $email);
+        // The address stays unconfirmed until the link in this email is opened.
+        $this->sendVerificationEmail(model(UserModel::class)->find($newId));
 
         return redirect()->to('login/register');
     }
@@ -187,7 +187,8 @@ class Action extends BaseController
 
         $users = model(UserModel::class);
         $user  = $users->find($userId);
-        if ($user === null || ! password_verify($old, $user->pass)) {
+        // An account without a password (signed in with Google) sets its first one.
+        if ($user === null || (UserModel::hasPassword($user) && ! password_verify($old, $user->pass))) {
             return redirect()->to($back)->with('error', 2);
         }
 
@@ -208,6 +209,38 @@ class Action extends BaseController
         $this->sendMail($body, ($this->lang('label_change_password') ?: 'Password changed') . " - {$title}", $user->email);
 
         return redirect()->to($back)->with('message', 'passwordchanged')->withCookies();
+    }
+
+    /** Confirms the address from the emailed link; works signed in or not. */
+    public function verifyEmail(string $token)
+    {
+        $userId = model(EmailVerificationModel::class)->consume($token);
+        if ($userId === null || ! model(UserModel::class)->markEmailVerified($userId)) {
+            return redirect()->to('/')->with('emailVerification', 'error_email_verification');
+        }
+        if (current_user_id() === $userId) {
+            session()->set('email_verified', true);
+        }
+
+        return redirect()->to('/')->with('emailVerification', 'message_email_verified');
+    }
+
+    public function resendVerification()
+    {
+        $userId = current_user_id();
+        $user   = model(UserModel::class)->find($userId);
+        $back   = redirect()->back();
+
+        if ($user === null || UserModel::isEmailVerified($user)) {
+            return $back;
+        }
+        if (! service('throttler')->check('verify_' . $userId, 3, HOUR)) {
+            return $back->with('emailVerification', 'error_toomany');
+        }
+
+        $this->sendVerificationEmail($user);
+
+        return $back->with('emailVerification', 'message_confirmation_sent');
     }
 
     public function followIdea($id)
