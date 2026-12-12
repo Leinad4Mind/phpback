@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+// Run only with the disposable phpBB Compose overlay.
+
+final class SsoBrowser
+{
+    private CurlHandle $client;
+    public string $location = '';
+
+    public function __construct(int $appPort, int $forumPort)
+    {
+        $this->client = curl_init();
+        curl_setopt_array($this->client, [
+            CURLOPT_COOKIEFILE => '',
+            CURLOPT_CONNECT_TO => ["127.0.0.1:{$appPort}:web:8080", "127.0.0.1:{$forumPort}:forum:80"],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+        ]);
+    }
+
+    public function request(string $url, int $expected, ?array $form = null, ?string $credentials = null, ?string $referer = null): string
+    {
+        curl_setopt($this->client, CURLOPT_URL, $url);
+        curl_setopt($this->client, CURLOPT_USERPWD, $credentials);
+        curl_setopt($this->client, CURLOPT_REFERER, $referer);
+        if ($form === null) {
+            curl_setopt($this->client, CURLOPT_HTTPGET, true);
+        } else {
+            curl_setopt($this->client, CURLOPT_POSTFIELDS, http_build_query($form));
+        }
+
+        $body = curl_exec($this->client);
+        $status = curl_getinfo($this->client, CURLINFO_RESPONSE_CODE);
+        check(is_string($body), curl_error($this->client));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if ($status !== $expected) {
+            $reason = $status === 200 ? trim(locate($body, '//form[@id="login"]//div[@class="error"]')) : '';
+            throw new RuntimeException("{$path}: expected HTTP {$expected}, received {$status} {$reason}");
+        }
+        $this->location = (string) curl_getinfo($this->client, CURLINFO_REDIRECT_URL);
+
+        return $body;
+    }
+}
+
+function check(bool $valid, string $message): void
+{
+    if (! $valid) {
+        throw new RuntimeException($message);
+    }
+}
+
+function locate(string $markup, string $expression): string
+{
+    $document = new DOMDocument();
+    $document->loadHTML($markup, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+
+    return (new DOMXPath($document))->evaluate('string(' . $expression . ')');
+}
+
+function csrf(string $markup): array
+{
+    $token = locate($markup, '//input[@name="csrf_test_name"]/@value');
+    check($token !== '', 'Missing PHPBack CSRF token.');
+
+    return ['csrf_test_name' => $token];
+}
+
+function grant(SsoBrowser $browser, string $forum, string $redirect): array
+{
+    $verifier = bin2hex(random_bytes(32));
+    $browser->request($forum . '/app.php/phpback/authorize?' . http_build_query([
+        'redirect_uri' => $redirect, 'state' => bin2hex(random_bytes(32)),
+        'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
+        'code_challenge_method' => 'S256',
+    ]), 302);
+    parse_str((string) parse_url($browser->location, PHP_URL_QUERY), $grant);
+    check(! empty($grant['code']), 'The logged-in forum member did not receive a code.');
+
+    return ['code' => $grant['code'], 'code_verifier' => $verifier, 'redirect_uri' => $redirect];
+}
+
+try {
+    $appPort = (int) getenv('PHPBACK_LAB_PORT');
+    $forumPort = (int) getenv('PHPBB_LAB_PORT');
+    $secret = (string) getenv('PHPBACK_SSO_TEST_SECRET');
+    check($appPort > 0 && $forumPort > 0 && $appPort !== $forumPort && $secret !== '', 'Run with the phpBB lab overlay.');
+    $app = 'http://127.0.0.1:' . $appPort;
+    $forum = 'http://127.0.0.1:' . $forumPort;
+    $browser = new SsoBrowser($appPort, $forumPort);
+    $admin = new SsoBrowser($appPort, $forumPort);
+    $password = 'phpbb-lab-test-password';
+    $adminEmail = 'phpback-admin@example.invalid';
+
+    $install = $admin->request($app . '/install', 200);
+    check(str_contains($install, 'Ready for a fresh installation'), 'Use a fresh PHPBack lab project.');
+    $admin->request($app . '/install/run', 303, csrf($install) + [
+        'action' => 'install', 'site_title' => 'SSO smoke test', 'admin_name' => 'PHPBack Admin',
+        'admin_email' => $adminEmail, 'admin_password' => $password,
+    ]);
+    $admin->request($app . '/adminaction/login', 303, csrf($admin->request($app . '/admin', 200)) + [
+        'email' => $adminEmail, 'password' => $password,
+    ]);
+    $admin->request($app . '/adminaction/addcategory', 303, csrf($admin->request($app . '/admin/system', 200)) + [
+        'name' => 'Forum feedback', 'description' => 'Category for the SSO lab.',
+    ]);
+
+    check(str_contains($browser->request($app . '/login', 200), 'Sign in with your forum account'), 'Forum sign-in button missing.');
+    $browser->request($app . '/auth/phpbb', 302);
+    $browser->request($browser->location, 302);
+    $forumLoginUrl = $browser->location;
+    $forumLogin = $browser->request($forumLoginUrl, 200);
+    $action = locate($forumLogin, '//form[@id="login"]/@action');
+    check($action !== '', 'Forum login form missing.');
+    $forumFields = ['username' => 'ForumAdmin', 'password' => $password, 'login' => 'Login'];
+    foreach (['redirect', 'creation_time', 'form_token', 'sid'] as $name) {
+        $forumFields[$name] = locate($forumLogin, '//form[@id="login"]//input[@name="' . $name . '"]/@value');
+    }
+    $action = str_starts_with($action, 'http') ? $action : $forum . '/' . ltrim($action, './');
+    // phpBB's native form key requires the submission to arrive after its creation second.
+    sleep(1);
+    $browser->request($action, 302, $forumFields, null, $forumLoginUrl);
+    check(parse_url($browser->location, PHP_URL_PATH) === '/app.php/phpback/resume', 'Forum login did not resume PHPBack sign-in.');
+    $browser->request($browser->location, 302);
+    $browser->request($browser->location, 302);
+
+    $home = html_entity_decode($browser->request($app . '/', 200), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    check(str_contains($home, 'ForumAdmin') && str_contains($home, '/action/resend-verification'), 'PHPBack did not sign in the new forum member.');
+
+    $prefix = getenv('PHPBACK_HTTP_DB_PREFIX') ?: '';
+    check(preg_match('/\A[a-zA-Z0-9_]*\z/', $prefix) === 1, 'Invalid lab table prefix.');
+    $db = new mysqli(
+        (string) getenv('MARIADB_HOST'), (string) getenv('MARIADB_USER'), (string) getenv('MARIADB_PASS'),
+        'phpback', (int) getenv('MARIADB_PORT')
+    );
+    $member = $db->execute_query("SELECT id, isadmin, phpbb_user_id FROM `{$prefix}users` WHERE email = ?", ['forum-admin@example.invalid'])->fetch_assoc();
+    check($member !== null && (int) $member['isadmin'] === 0 && (int) $member['phpbb_user_id'] > 0, 'SSO did not create an ordinary member.');
+
+    $verification = $db->execute_query("SELECT selector FROM `{$prefix}email_verifications` WHERE user_id = ?", [$member['id']])->fetch_assoc();
+    check($verification !== null, 'SSO did not issue an email confirmation.');
+    // Keep the real confirmation route in the smoke test without needing an SMTP service.
+    $validator = bin2hex(random_bytes(32));
+    $db->execute_query("UPDATE `{$prefix}email_verifications` SET hashed_validator = ? WHERE selector = ?", [
+        hash('sha256', $validator), $verification['selector'],
+    ]);
+    $browser->request($app . '/verify-email/' . $verification['selector'] . '-' . $validator, 302);
+
+    $ideaForm = $browser->request($app . '/postidea', 200);
+    $category = locate($ideaForm, '//select[@name="category"]/option[normalize-space(.)="Forum feedback"]/@value');
+    check($category !== '', 'Publication category missing.');
+    $title = 'Idea from a forum member';
+    $browser->request($app . '/action/newidea', 303, csrf($ideaForm) + [
+        'title' => $title, 'description' => 'A proposal submitted after signing in through phpBB.',
+        'category' => $category,
+    ]);
+    $profile = $app . '/profile/' . $member['id'];
+    check($browser->location === $profile && str_contains($browser->request($profile, 200), $title), 'SSO member could not publish an idea.');
+
+    $browser->request($app . '/action/logout', 303, csrf($browser->request($profile, 200)));
+    $browser->request($app . '/auth/phpbb', 302);
+    $browser->request($browser->location, 302);
+    check(str_starts_with($browser->location, $app . '/auth/phpbb/callback?'), 'Existing forum session was not reused.');
+    $browser->request($browser->location, 302);
+    check(str_contains($browser->request($profile, 200), $title), 'Second sign-in did not restore the original account.');
+
+    $redirect = $app . '/auth/phpbb/callback';
+    $exchange = $forum . '/app.php/phpback/exchange';
+    $client = 'phpback:' . $secret;
+    $payload = grant($browser, $forum, $redirect);
+    $browser->request($exchange, 401, $payload);
+    $browser->request($exchange, 400, ['code_verifier' => str_repeat('0', 64)] + $payload, $client);
+    $identity = json_decode($browser->request($exchange, 200, $payload, $client), true, flags: JSON_THROW_ON_ERROR);
+    check($identity['user_id'] === (int) $member['phpbb_user_id'], 'The exchange returned the wrong forum member.');
+    $browser->request($exchange, 400, $payload, $client);
+
+    $forumDb = new PDO('sqlite:/var/phpbb-lab/forum.sqlite3');
+    $expired = grant($browser, $forum, $redirect);
+    $forumDb->prepare('UPDATE phpbb_phpback_codes SET expires = 1 WHERE code_hash = ?')
+        ->execute([hash('sha256', $expired['code'])]);
+    $browser->request($exchange, 400, $expired, $client);
+
+    $forumId = $identity['user_id'];
+    $banned = grant($browser, $forum, $redirect);
+    $forumDb->prepare('INSERT INTO phpbb_banlist (ban_userid, ban_start) VALUES (?, ?)')->execute([$forumId, time()]);
+    $banId = $forumDb->lastInsertId();
+    try {
+        $browser->request($exchange, 403, $banned, $client);
+    } finally {
+        $forumDb->prepare('DELETE FROM phpbb_banlist WHERE ban_id = ?')->execute([$banId]);
+    }
+
+    $inactive = grant($browser, $forum, $redirect);
+    $forumDb->prepare('UPDATE phpbb_users SET user_type = 1 WHERE user_id = ?')->execute([$forumId]);
+    try {
+        $browser->request($exchange, 403, $inactive, $client);
+    } finally {
+        $forumDb->prepare('UPDATE phpbb_users SET user_type = 3 WHERE user_id = ?')->execute([$forumId]);
+    }
+
+    echo "phpBB SSO passed. The forum member published an idea and signed back in to the same account.\n";
+} catch (Throwable $exception) {
+    fwrite(STDERR, $exception->getMessage() . PHP_EOL);
+    exit(1);
+}

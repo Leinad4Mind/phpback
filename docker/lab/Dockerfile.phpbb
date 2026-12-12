@@ -1,0 +1,18 @@
+FROM php:8.4-apache
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bzip2 curl libicu-dev libzip-dev \
+    && docker-php-ext-install -j"$(nproc)" intl zip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl --fail --silent --show-error --location --retry 3 \
+        https://download.phpbb.com/pub/release/3.3/3.3.19/phpBB-3.3.19.tar.bz2 -o /tmp/phpbb.tar.bz2 \
+    && echo '66f35fa3d9bf3b90269205bbb281e1156727a0014eea344fe15f9c7376b78c66  /tmp/phpbb.tar.bz2' | sha256sum --check \
+    && tar -xjf /tmp/phpbb.tar.bz2 -C /var/www/html --strip-components=1 \
+    && rm /tmp/phpbb.tar.bz2 \
+    && chown -R www-data:www-data /var/www/html/config.php /var/www/html/cache /var/www/html/files /var/www/html/store /var/www/html/images/avatars/upload \
+    && printf '%s\n' 'ServerName localhost' '<Directory /var/www/html>' '    CGIPassAuth On' '</Directory>' > /etc/apache2/conf-available/phpbb-lab.conf \
+    && a2enconf phpbb-lab
+
+COPY docker/lab/start-phpbb.sh /usr/local/bin/start-phpbb
+ENTRYPOINT ["sh", "/usr/local/bin/start-phpbb"]

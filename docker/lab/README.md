@@ -99,3 +99,30 @@ clears the disposable smoke project and both of its volumes so you can reuse it.
 ```powershell
 docker compose @lab -p phpback-lab-smoke down --volumes
 ```
+
+## phpBB sign-in
+
+The overlay adds a phpBB 3.3.19 forum with the extension enabled and OAuth selected.
+The test uses the forum's ordinary password form without needing external OAuth
+credentials. The forum database is separate from PHPBack's. Both ports are bound
+to loopback. Run it in a separate project for a fresh PHPBack install.
+
+```powershell
+$env:LAB_PORT = '18194'
+$env:PHPBB_LAB_PORT = '18195'
+$sso = @('--env-file', 'docker/lab/compose.env', '-f', 'docker/lab/compose.yaml', '-f', 'docker/lab/compose.phpbb.yaml', '-p', 'phpback-sso-lab')
+docker compose @sso up -d --build --wait web forum
+docker compose @sso run --rm --build tests php tests/http/phpbb-sso.php
+```
+
+The test installs PHPBack, signs in through the real forum, confirms the
+test member's email using the public confirmation route, publishes an idea,
+and signs back in to the same account. It also checks client authentication,
+PKCE, code expiration, repeat use, and blocked or inactive forum accounts.
+To run it again, start a fresh disposable project.
+
+For manual testing, open PHPBack at port 18194 and sign in through the forum
+using `ForumAdmin` and `phpbb-lab-test-password`. The forum opens at port 18195.
+The test member's email address is reserved for the lab. If you have already
+run the smoke test, the member's email is confirmed and the example idea is
+visible on their profile.

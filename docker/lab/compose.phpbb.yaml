@@ -1,0 +1,36 @@
+services:
+  web:
+    environment:
+      phpbbsso_forumUrl: http://127.0.0.1:${PHPBB_LAB_PORT:-18085}
+      phpbbsso_exchangeUrl: http://forum/app.php/phpback/exchange
+      phpbbsso_clientSecret: &lab-bridge-secret a186954ba186954ba186954ba186954ba186954ba186954ba186954ba186954b
+      phpbbsso_allowHttp: "true"
+  forum:
+    build:
+      context: ../..
+      dockerfile: docker/lab/Dockerfile.phpbb
+    environment:
+      PHPBB_LAB_PORT: ${PHPBB_LAB_PORT:-18085}
+      PHPBACK_SSO_CALLBACK_URL: http://127.0.0.1:${LAB_PORT:-18084}/auth/phpbb/callback
+      PHPBACK_SSO_CLIENT_SECRET: *lab-bridge-secret
+      PHPBACK_SSO_ALLOW_HTTP: "1"
+    ports:
+      - "127.0.0.1:${PHPBB_LAB_PORT:-18085}:80"
+    volumes:
+      - ../../integrations/phpbb/leinad4mind/phpbacksso:/var/www/html/ext/leinad4mind/phpbacksso:ro
+      - phpbb:/var/phpbb-lab
+    healthcheck:
+      test: ["CMD", "php", "-r", "file_get_contents('http://127.0.0.1/app.php/phpback/authorize', false, stream_context_create(['http' => ['ignore_errors' => true]])); exit(str_contains(http_get_last_response_headers()[0] ?? '', ' 400 ') ? 0 : 1);"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  tests:
+    environment:
+      PHPBACK_LAB_PORT: ${LAB_PORT:-18084}
+      PHPBB_LAB_PORT: ${PHPBB_LAB_PORT:-18085}
+      PHPBACK_SSO_TEST_SECRET: *lab-bridge-secret
+    volumes:
+      - phpbb:/var/phpbb-lab
+
+volumes:
+  phpbb:
