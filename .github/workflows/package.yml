@@ -1,0 +1,67 @@
+name: Distribution package
+
+on:
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: ctype, fileinfo, intl, mbstring, session, sqlite3
+          coverage: none
+          tools: composer:v2
+
+      - name: Build deployment ZIP
+        shell: pwsh
+        run: ./scripts/build-release.ps1
+
+      - name: Run migrations and seeders from the extracted ZIP
+        run: |
+          unzip -q build/phpback.zip -d build/smoke
+          cd build/smoke/phpback
+          test -f vendor/autoload.php
+          test -f public/dist/.vite/manifest.json
+          test ! -e vendor/phpunit
+          test ! -e .env
+          cat > .env <<'EOF'
+          CI_ENVIRONMENT = production
+          database.default.DBDriver = SQLite3
+          database.default.database = release-test.sqlite
+          EOF
+          php spark migrate
+          php spark db:seed SettingsSeeder
+          php spark db:seed RolesPermissionsSeeder
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phpback
+          path: build/phpback.zip
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: phpback
+
+      - name: Attach ZIP to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" phpback.zip

@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+- **Deployment ZIP:** Release packages include the production PHP libraries and compiled frontend assets. Composer is only needed to build from source or develop the app.
+
 ## [v2.1.0] - 2026-07-08
 ### Features
 - **Sign in with Google:** Native Google OAuth2 login (authorization-code flow with PKCE, no new dependencies). Configure the Client ID/Secret in Admin Panel → System Settings; existing accounts are auto-linked by verified email and unknown emails are auto-registered.

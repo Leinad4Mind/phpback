@@ -13,15 +13,18 @@ Users can also **Sign in with Google** (OAuth2 + PKCE, no extra dependencies): s
 Please, visit the project website for more information: [http://www.phpback.org/](http://www.phpback.org/)
 
 ## Requirements
-* PHP 8.2+ (PHP 8.4 recommended)
-* MySQL 8.0+ / MariaDB 11.4+ (or PostgreSQL / SQLite for development)
-* Composer
+
+* PHP 8.2+ (PHP 8.4 recommended) with `ctype`, `fileinfo`, `intl`, `mbstring` and `session`.
+* MySQL 8.0+ or MariaDB 11.4+ with the `mysqli` PHP extension. For development, PostgreSQL uses `pgsql` and SQLite uses `sqlite3`.
+* Enable `curl` for Google sign-in or Cloudflare Turnstile. Google reCAPTCHA uses `openssl` and `allow_url_fopen`. Encrypted SMTP uses `openssl`.
+* A web server serving `public/` and write access for PHP to the `writable/` directory.
 
 ## Installation
-1. Clone the repository and install dependencies:
-   ```
-   composer install
-   ```
+
+1. Download `phpback.zip` from the Assets section of GitHub Releases and extract
+   it. The deployment ZIP includes the PHP libraries in `vendor/` and the
+   compiled frontend in `public/dist/`. You can install it on the server
+   without Composer or Node.js. [GitHub Releases](https://github.com/Leinad4Mind/phpback/releases)
 2. Copy `env` to `.env` and set at least:
    ```
    CI_ENVIRONMENT = production
@@ -35,7 +38,6 @@ Please, visit the project website for more information: [http://www.phpback.org/
    # Table prefix — existing 1.3.x installs use `voice_`; leave empty for none.
    database.default.DBPrefix =
    ```
-   Works with MySQL 8.0+ and MariaDB 11.4+.
 3. Point your web server's document root at the `public/` directory. (On shared
    hosting the included root `.htaccess` forwards requests into `public/`.)
 4. Open `https://your-domain/install` in a browser and follow the installer. It
@@ -48,6 +50,22 @@ php spark migrate
 php spark db:seed SettingsSeeder
 php spark db:seed RolesPermissionsSeeder
 ```
+
+## Building from source
+
+Run `composer install` in a Git checkout to set up a development copy with
+the test dependencies. For the deployment build, run the following command
+in a Git checkout with PowerShell 7.4+, PHP and Composer 2.
+
+```sh
+pwsh -File scripts/build-release.ps1
+```
+
+The script packages the current commit into `build/phpback.zip` and installs
+the production dependencies from `composer.lock` in a staging directory.
+GitHub Actions also builds the ZIP and attaches it to published releases.
+GitHub's automatically generated `Source code (zip)` and
+`Source code (tar.gz)` downloads contain the tracked repository files.
 
 ## Frontend development
 Deploys do **not** need Node: the compiled assets are committed in `public/dist`.
