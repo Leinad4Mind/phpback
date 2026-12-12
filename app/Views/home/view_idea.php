@@ -1,5 +1,9 @@
 <?= $this->extend('templates/layout') ?>
 <?= $this->section('content') ?>
+<?php
+    // Ideas left behind by a deleted category on older versions have none.
+    $ideaCategory = $categories[$idea->categoryid] ?? null;
+?>
 
 <!-- Breadcrumbs -->
 <nav class="flex text-sm text-muted-foreground mb-6" aria-label="Breadcrumb">
@@ -7,14 +11,16 @@
         <li class="inline-flex items-center">
             <a href="<?= base_url() ?>" class="hover:text-foreground transition-colors"><?= esc($lang['label_feedback']) ?></a>
         </li>
+        <?php if ($ideaCategory !== null): ?>
         <li>
             <div class="flex items-center">
                 <svg class="w-3 h-3 mx-1 text-muted-foreground" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10">
                     <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 9 4-4-4-4"/>
                 </svg>
-                <a href="<?= esc($categories[$idea->categoryid]->url, 'attr') ?>" class="ml-1 hover:text-foreground transition-colors md:ml-2"><?= esc($categories[$idea->categoryid]->name) ?></a>
+                <a href="<?= esc($ideaCategory->url, 'attr') ?>" class="ml-1 hover:text-foreground transition-colors md:ml-2"><?= esc($ideaCategory->name) ?></a>
             </div>
         </li>
+        <?php endif; ?>
         <li aria-current="page">
             <div class="flex items-center">
                 <svg class="w-3 h-3 mx-1 text-muted-foreground" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 6 10">
@@ -127,10 +133,12 @@
                     <?= esc($idea->comments) ?> <?= esc($lang['label_comments']) ?>
                 </span>
                 
-                <a href="<?= esc($categories[$idea->categoryid]->url, 'attr') ?>" class="text-muted-foreground hover:text-foreground flex items-center gap-1">
+                <?php if ($ideaCategory !== null): ?>
+                <a href="<?= esc($ideaCategory->url, 'attr') ?>" class="text-muted-foreground hover:text-foreground flex items-center gap-1">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
-                    <?= esc($categories[$idea->categoryid]->name) ?>
+                    <?= esc($ideaCategory->name) ?>
                 </a>
+                <?php endif; ?>
             </div>
 
             <div class="flex items-center text-sm text-muted-foreground bg-muted/30 p-3 rounded-lg border border-dashed">

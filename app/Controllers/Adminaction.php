@@ -254,11 +254,14 @@ class Adminaction extends BaseController
     {
         $id = (int) $this->request->getPost('catid');
 
-        if ($this->request->getPost('ideas')) {
-            $ideas = model(IdeaModel::class);
-            foreach ($ideas->allByCategory($id) as $idea) {
-                $ideas->deleteIdea((int) $idea->id);
-            }
+        $ideas = model(IdeaModel::class);
+        $inCategory = $ideas->allByCategory($id);
+        if ($inCategory !== [] && ! $this->request->getPost('ideas')) {
+            // Deleting only the category would leave its ideas without one.
+            return redirect()->to(self::CATEGORIES_TAB_URL)->with('categoryNotEmpty', count($inCategory));
+        }
+        foreach ($inCategory as $idea) {
+            $ideas->deleteIdea((int) $idea->id);
         }
 
         model(CategoryModel::class)->delete($id);

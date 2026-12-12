@@ -166,6 +166,11 @@
 
 <!-- Categories Tab -->
 <div id="categories-panel" class="system-panel <?= $systemTab === 'categories' ? 'block' : 'hidden' ?>">
+    <?php if (session('categoryNotEmpty')): ?>
+        <p role="alert" class="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+            <?= esc(sprintf('This category still has %d idea(s). To delete it, also tick "Also delete all ideas in this category".', (int) session('categoryNotEmpty'))) ?>
+        </p>
+    <?php endif; ?>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
         
         <div class="space-y-8">

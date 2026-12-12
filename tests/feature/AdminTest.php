@@ -333,4 +333,33 @@ final class AdminTest extends CIUnitTestCase
         $shown->assertOK();
         $shown->assertSee('Idea shown when started section is on');
     }
+
+    public function testCategoryWithIdeasIsOnlyDeletedTogetherWithThem(): void
+    {
+        $categories = model(CategoryModel::class);
+        $ideas      = model(IdeaModel::class);
+        $catId  = $categories->addCategory('Busy', 'd');
+        $ideaId = $ideas->addIdea('Idea in a busy category', 'a long enough description', $this->adminId, $catId);
+        $session = $this->adminSession();
+
+        $refused = $this->withSession($session)->post('adminaction/deletecategory', ['catid' => $catId]);
+        $refused->assertSessionHas('categoryNotEmpty', 1);
+        $this->assertNotNull($categories->find($catId));
+        $this->assertNotNull($ideas->find($ideaId));
+        $this->withSession()->get('admin/system?tab=categories')->assertSee('This category still has 1 idea(s).');
+
+        $this->withSession($session)->post('adminaction/deletecategory', ['catid' => $catId, 'ideas' => '1']);
+        $this->assertNull($categories->find($catId));
+        $this->assertNull($ideas->find($ideaId));
+    }
+
+    public function testIdeaWhoseCategoryWasDeletedStillOpens(): void
+    {
+        $ideaId = model(IdeaModel::class)->addIdea('Idea left without category', 'a long enough description', $this->adminId, 999);
+        model(IdeaModel::class)->update($ideaId, ['status' => 'considered']);
+
+        $page = $this->withSession([])->get('idea/' . $ideaId);
+        $page->assertOK();
+        $page->assertSee('Idea left without category');
+    }
 }
