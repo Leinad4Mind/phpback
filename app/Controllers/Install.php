@@ -28,6 +28,7 @@ class Install extends BaseController
      * the database is down or empty; deleting it allows a reinstall.
      */
     public const LOCK_FILE = WRITEPATH . 'installed.lock';
+    private const BOOTSTRAP_LOCK = WRITEPATH . 'installer-bootstrap.lock';
 
     public static function isLocked(): bool
     {
@@ -44,6 +45,9 @@ class Install extends BaseController
     public function index()
     {
         $state = $this->detectState();
+        if ($this->needsSetupToken($state) && $this->setupToken() === '') {
+            $state['state'] = 'setup-required';
+        }
         $state['signedInAdmin'] = $state['state'] === 'upgrade' && $this->signedInSystemAdmin() !== null;
 
         return view('install/index', $state + ['message' => session('message'), 'error' => session('error')]);
@@ -54,6 +58,50 @@ class Install extends BaseController
         $action = (string) $this->request->getPost('action');
         $state  = $this->detectState();
 
+        if (! $this->needsSetupToken($state)) {
+            return $this->applyRequest($action, $state);
+        }
+
+        $token = $this->setupToken();
+        $submitted = $this->request->getPost('setup_token');
+        if ($token === '' || ! is_string($submitted) || ! hash_equals($token, $submitted)) {
+            return redirect()->to('install')->with('error', 'A valid setup token is required.');
+        }
+
+        $lock = @fopen(self::BOOTSTRAP_LOCK, 'c');
+        if ($lock === false) {
+            return redirect()->to('install')->with('error', 'Could not lock the installer. Check the writable directory.');
+        }
+        try {
+            if (! flock($lock, LOCK_EX)) {
+                return redirect()->to('install')->with('error', 'Could not lock the installer.');
+            }
+            // A setup request that waited for another must not reuse its old state.
+            $state = $this->detectState();
+            if (! $this->needsSetupToken($state)) {
+                return redirect()->to('install');
+            }
+
+            return $this->applyRequest($action, $state);
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private function needsSetupToken(array $state): bool
+    {
+        return in_array($state['state'], ['noconfig', 'install'], true);
+    }
+
+    private function setupToken(): string
+    {
+        $token = env('PHPBACK_SETUP_TOKEN', '');
+
+        return is_string($token) && preg_match('/\A[a-f0-9]{64}\z/', $token) === 1 ? $token : '';
+    }
+
+    private function applyRequest(string $action, array $state)
+    {
         if ($action === 'saveconfig') {
             // Once an administrator exists, only the server owner may change the
             // database connection (by editing .env directly).
@@ -149,7 +197,7 @@ class Install extends BaseController
                 return ['state' => 'locked', 'pending' => 0];
             }
 
-            return ['state' => 'noconfig', 'connectError' => $e->getMessage(), 'pending' => 0];
+            return ['state' => 'noconfig', 'pending' => 0];
         }
 
         $hasUsers = $db->tableExists('users');

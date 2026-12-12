@@ -36,6 +36,12 @@ echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username <github-user> --pa
 
 Create the Secret in the target namespace or reuse the one supplied by your secret manager. Set `database.existingSecret` if it has another name. For a private GHCR image, set `imagePullSecrets` to the name of a registry Secret with access to the package.
 
+On a fresh site, generate a random token with
+`php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` and give the installer access
+to it through `installation.existingSecret`. The Secret key is
+`PHPBACK_SETUP_TOKEN`. Enter the token at `/install` to create the first
+administrator, then remove the setup Secret reference from the values.
+
 ## phpBB sign-in
 
 Enable the [PHPBack extension on the forum](../../integrations/phpbb/README.md) and create a Kubernetes Secret with the same `PHPBACK_SSO_CLIENT_SECRET` key. Set the forum callback to the PHPBack base URL followed by `/auth/phpbb/callback`.

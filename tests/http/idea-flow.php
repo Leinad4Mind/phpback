@@ -123,6 +123,7 @@ try {
     check(str_contains($admin->get('/install'), 'Ready for a fresh installation'), 'Use a fresh lab project for this test.');
     $admin->post('/install/run', [
         'action' => 'install',
+        'setup_token' => (string) getenv('PHPBACK_SETUP_TOKEN'),
         'site_title' => 'PHPBack HTTP lab',
         'admin_name' => 'Lab Admin',
         'admin_email' => 'admin@example.invalid',

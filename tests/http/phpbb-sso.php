@@ -97,7 +97,8 @@ try {
     $install = $admin->request($app . '/install', 200);
     check(str_contains($install, 'Ready for a fresh installation'), 'Use a fresh PHPBack lab project.');
     $admin->request($app . '/install/run', 303, csrf($install) + [
-        'action' => 'install', 'site_title' => 'SSO smoke test', 'admin_name' => 'PHPBack Admin',
+        'action' => 'install', 'setup_token' => (string) getenv('PHPBACK_SETUP_TOKEN'),
+        'site_title' => 'SSO smoke test', 'admin_name' => 'PHPBack Admin',
         'admin_email' => $adminEmail, 'admin_password' => $password,
     ]);
     $admin->request($app . '/adminaction/login', 303, csrf($admin->request($app . '/admin', 200)) + [

@@ -21,6 +21,7 @@ writable/session/*
 writable/uploads/*
 !writable/uploads/index.html
 writable/installed.lock
+writable/installer-bootstrap.lock
 
 # Editor / OS
 .idea

@@ -27,6 +27,7 @@ services:
         condition: service_healthy
     environment:
       CI_ENVIRONMENT: production
+      PHPBACK_SETUP_TOKEN: ${PHPBACK_SETUP_TOKEN:-}
       app_baseURL: ${PHPBACK_BASE_URL:-http://127.0.0.1:8080/}
       database_default_hostname: db
       database_default_database: ${PHPBACK_DB_NAME:-phpback}

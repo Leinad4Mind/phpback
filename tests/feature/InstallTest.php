@@ -23,16 +23,25 @@ final class InstallTest extends CIUnitTestCase
 
     /** The project's own installer lock, put back after each test. */
     private ?string $savedLock = null;
+    private ?string $savedToken = null;
+    private const TOKEN = '400e0fd5400e0fd5400e0fd5400e0fd5400e0fd5400e0fd5400e0fd5400e0fd5';
 
     protected function setUp(): void
     {
         $this->savedLock = is_file(Install::LOCK_FILE) ? file_get_contents(Install::LOCK_FILE) : null;
         @unlink(Install::LOCK_FILE);
         parent::setUp();
+        $this->savedToken = $_ENV['PHPBACK_SETUP_TOKEN'] ?? null;
+        $_ENV['PHPBACK_SETUP_TOKEN'] = self::TOKEN;
     }
 
     protected function tearDown(): void
     {
+        if ($this->savedToken === null) {
+            unset($_ENV['PHPBACK_SETUP_TOKEN']);
+        } else {
+            $_ENV['PHPBACK_SETUP_TOKEN'] = $this->savedToken;
+        }
         parent::tearDown();
         @unlink(Install::LOCK_FILE);
         if ($this->savedLock !== null) {
@@ -49,6 +58,7 @@ final class InstallTest extends CIUnitTestCase
     {
         $result = $this->post('install/run', [
             'action'         => 'install',
+            'setup_token'    => self::TOKEN,
             'site_title'     => 'My Feedback',
             'admin_name'     => 'Boss',
             'admin_email'    => 'boss@example.com',
@@ -73,7 +83,7 @@ final class InstallTest extends CIUnitTestCase
     {
         $this->assertFileDoesNotExist(Install::LOCK_FILE);
         $this->post('install/run', [
-            'action' => 'install', 'site_title' => 'Site', 'admin_name' => 'Boss',
+            'action' => 'install', 'setup_token' => self::TOKEN, 'site_title' => 'Site', 'admin_name' => 'Boss',
             'admin_email' => 'boss@example.com', 'admin_password' => 'secret123',
         ]);
         $this->assertFileExists(Install::LOCK_FILE);
@@ -91,6 +101,26 @@ final class InstallTest extends CIUnitTestCase
         $this->post('install/run', [
             'action' => 'install', 'admin_name' => 'Intruder', 'admin_email' => 'intruder@example.com', 'admin_password' => 'secret123',
         ]);
+        $this->assertSame([], model(UserModel::class)->getAdmins());
+    }
+
+    public function testFreshSetupRequiresTheServerToken(): void
+    {
+        $_ENV['PHPBACK_SETUP_TOKEN'] = '';
+        $page = $this->get('install');
+        $page->assertSee('PHPBACK_SETUP_TOKEN');
+        $this->assertStringNotContainsString('name="setup_token"', $page->getBody());
+
+        $install = [
+            'action' => 'install', 'site_title' => 'Private setup', 'admin_name' => 'Boss',
+            'admin_email' => 'boss@example.com', 'admin_password' => 'secret123',
+        ];
+        $this->post('install/run', $install + ['setup_token' => self::TOKEN])->assertSessionHas('error');
+        $_ENV['PHPBACK_SETUP_TOKEN'] = self::TOKEN;
+        $this->post('install/run', $install + ['setup_token' => 'wrong'])->assertSessionHas('error');
+        $this->assertEnvUnchanged(function (): void {
+            $this->post('install/run', $this->dbConfig(['setup_token' => 'wrong']))->assertSessionHas('error');
+        });
         $this->assertSame([], model(UserModel::class)->getAdmins());
     }
 
@@ -189,6 +219,7 @@ final class InstallTest extends CIUnitTestCase
     {
         return $overrides + [
             'action'    => 'saveconfig',
+            'setup_token' => self::TOKEN,
             'db_driver' => 'MySQLi',
             'db_host'   => 'localhost',
             'db_port'   => '3306',

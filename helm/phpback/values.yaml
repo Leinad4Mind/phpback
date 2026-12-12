@@ -15,6 +15,10 @@ app:
   baseURL: ""
   extraEnv: []
 
+installation:
+  # Optional for an existing installation. Contains PHPBACK_SETUP_TOKEN for fresh web setup.
+  existingSecret: ""
+
 phpbb:
   enabled: false
   # Forum base URL, including its directory when installed under a subpath.

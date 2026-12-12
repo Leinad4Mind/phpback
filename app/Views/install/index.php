@@ -36,12 +36,17 @@
                 <p class="mt-2">Check the database settings in <code class="font-mono text-xs">.env</code> or the environment. To install from scratch, delete <code class="font-mono text-xs">writable/installed.lock</code> on the server.</p>
             </div>
 
+        <?php elseif ($state === 'setup-required'): ?>
+            <p class="rounded-md border bg-muted p-4 text-sm">
+                Set <code>PHPBACK_SETUP_TOKEN</code> on the server to enable first-time setup. Generate a token with
+                <code class="break-words">php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"</code>.
+            </p>
+
         <?php elseif ($state === 'noconfig'): ?>
             <div class="bg-destructive/10 text-destructive border border-destructive/20 p-4 rounded-md mb-6 flex items-start gap-3">
                 <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                 <div>
                     <strong class="font-medium">Cannot connect to the database.</strong>
-                    <div class="text-sm mt-1 opacity-90"><?= esc($connectError ?? '') ?></div>
                 </div>
             </div>
             
@@ -52,6 +57,7 @@
             <form method="post" action="<?= base_url('install/run') ?>" class="space-y-4">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="saveconfig">
+                <?= view('install/setup_token', [], ['saveData' => false]) ?>
                 
                 <div class="space-y-2">
                     <label class="text-sm font-medium leading-none">Database Driver</label>
@@ -113,6 +119,7 @@
             <form method="post" action="<?= base_url('install/run') ?>" class="space-y-6">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="install">
+                <?= view('install/setup_token', [], ['saveData' => false]) ?>
                 
                 <div class="space-y-2">
                     <label class="text-sm font-medium leading-none">Site Title</label>

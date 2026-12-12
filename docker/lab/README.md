@@ -13,6 +13,7 @@ docker compose @lab up -d --build --wait web
 ```
 
 Open [the installer](http://127.0.0.1:18084/install) and create an administrator.
+Use the development setup token `LAB_SETUP_TOKEN` from `docker/lab/compose.env`.
 MariaDB 11.4 is already configured for the lab. Only the web port is published,
 and it is bound to the local machine. The web image ships with the production
 PHP dependencies and serves the compiled assets in `public/dist/`.

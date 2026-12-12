@@ -23,7 +23,9 @@ existing schema, set `PHPBACK_DB_PREFIX` to its table prefix.
 docker compose --env-file docs/deploy-example/.env -f docs/deploy-example/compose.yaml up -d --build --wait
 ```
 
-Open `/install` at the configured address to create the schema and the first
+For a fresh deployment, generate a random token with
+`php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` and set `PHPBACK_SETUP_TOKEN`
+in the Compose environment. Open `/install` and enter the token to create the schema and the first
 administrator. The PHP container reads database settings through the native
 CodeIgniter environment variables, including `database_default_hostname`,
 `database_default_database`, `database_default_username`,

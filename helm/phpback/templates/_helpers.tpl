@@ -48,6 +48,13 @@ http://localhost:8080/
       name: {{ required "Set phpbb.existingSecret" $phpbb.existingSecret | quote }}
       key: PHPBACK_SSO_CLIENT_SECRET
 {{- end }}
+{{- with (.Values.installation | default dict).existingSecret }}
+- name: PHPBACK_SETUP_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ . | quote }}
+      key: PHPBACK_SETUP_TOKEN
+{{- end }}
 {{- with .Values.app.extraEnv }}
 {{ toYaml . }}
 {{- end }}

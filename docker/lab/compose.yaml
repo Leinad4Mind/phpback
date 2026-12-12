@@ -35,6 +35,7 @@ services:
       target: web
     environment:
       CI_ENVIRONMENT: production
+      PHPBACK_SETUP_TOKEN: ${LAB_SETUP_TOKEN:?Set LAB_SETUP_TOKEN}
       app_baseURL: http://127.0.0.1:${LAB_PORT:-18084}/
       database_default_hostname: db
       database_default_database: phpback
@@ -64,6 +65,7 @@ services:
       target: tests
     environment:
       MARIADB_HOST: db
+      PHPBACK_SETUP_TOKEN: ${LAB_SETUP_TOKEN:?Set LAB_SETUP_TOKEN}
       MARIADB_PORT: "3306"
       MARIADB_USER: root
       MARIADB_PASS: phpback_lab_root

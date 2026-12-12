@@ -41,7 +41,9 @@ Please, visit the project website for more information: [http://www.phpback.org/
    ```
 3. Point your web server's document root at the `public/` directory. (On shared
    hosting the included root `.htaccess` forwards requests into `public/`.)
-4. Open `https://your-domain/install` in a browser and follow the installer. It
+4. Generate a setup token with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`
+   and set it as `PHPBACK_SETUP_TOKEN` in `.env`. Open
+   `https://your-domain/install` and enter the token in the installer. It
    creates the database schema, seeds defaults and lets you create the first
    administrator.
 
