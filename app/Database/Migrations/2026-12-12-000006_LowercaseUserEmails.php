@@ -9,9 +9,8 @@ use CodeIgniter\Database\Migration;
  *
  * On case-sensitive databases (SQLite, PostgreSQL) two accounts may already
  * share an address in different letter case. Lowering them would break the
- * unique index and merging accounts is not something to do silently, so
- * such groups are left as they are, logged, and listed to administrators on
- * the users page.
+ * unique index, so such groups are skipped here and merged by
+ * MergeCaseDuplicateAccounts.
  */
 class LowercaseUserEmails extends Migration
 {
@@ -23,16 +22,7 @@ class LowercaseUserEmails extends Migration
         }
 
         foreach ($groups as $address => $users) {
-            if (count($users) > 1) {
-                log_message('warning', 'Accounts {ids} share the address {address} in different letter case; resolve them from the admin users page.', [
-                    'ids'     => implode(', ', array_map(static fn (object $user): string => '#' . $user->id, $users)),
-                    'address' => $address,
-                ]);
-
-                continue;
-            }
-
-            if ($users[0]->email !== $address) {
+            if (count($users) === 1 && $users[0]->email !== $address) {
                 $this->db->table('users')->where('id', $users[0]->id)->update(['email' => $address]);
             }
         }

@@ -3,7 +3,16 @@
 namespace Tests\Feature;
 
 use App\Database\Migrations\LowercaseUserEmails;
+use App\Database\Migrations\MergeCaseDuplicateAccounts;
+use App\Models\CategoryModel;
+use App\Models\CommentModel;
+use App\Models\FlagModel;
+use App\Models\IdeaFollowerModel;
+use App\Models\IdeaModel;
+use App\Models\LogModel;
+use App\Models\RememberTokenModel;
 use App\Models\UserModel;
+use App\Models\VoteModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -45,43 +54,85 @@ final class EmailCaseTest extends CIUnitTestCase
             ->assertRedirectTo(site_url('/'));
     }
 
-    public function testMigrationLowersAddressesAndLeavesCaseDuplicatesToAdministrators(): void
+    public function testMigrationsLowerAddressesAndMergeCaseDuplicatesIntoTheOldest(): void
     {
-        $solo  = $this->insertRaw('Solo', 'Solo@Example.com');
-        $first = $this->insertRaw('First', 'Dup@Example.com');
-        $this->insertRaw('Second', 'DUP@example.COM');
-        $users = model(UserModel::class);
+        $solo   = $this->insertRaw('Solo', 'Solo@Example.com');
+        $oldest = $this->insertRaw('Original', 'Dup@Example.com');
+        $google = $this->insertRaw('Google Copy', 'dup@example.com', ['pass' => '', 'google_id' => 'g-sub', 'isadmin' => 1, 'email_verified_at' => '2026-01-01 10:00:00']);
+        $users  = model(UserModel::class);
+        $ideas  = model(IdeaModel::class);
+        $votes  = model(VoteModel::class);
+
+        $catId  = model(CategoryModel::class)->addCategory('General', 'd');
+        $shared = $this->votableIdea('Both accounts voted here', $solo, $catId);
+        $only   = $this->votableIdea('Only the copy voted here', $solo, $catId);
+        $own    = $ideas->addIdea('An idea posted by the copy', 'A description long enough to be accepted.', $google, $catId);
+        $votes->castVote($shared, $oldest, 1);
+        $votes->castVote($shared, $google, 3);
+        $votes->castVote($only, $google, 2);
+        $commentId = model(CommentModel::class)->add($shared, 'Written by the copy', $google);
+        $followers = model(IdeaFollowerModel::class);
+        $followers->setFollowing($shared, $oldest, true);
+        $followers->setFollowing($shared, $google, true);
+        $followers->setFollowing($only, $google, true);
+        model(FlagModel::class)->flag($commentId, $google);
+        model(LogModel::class)->add('Activity of the copy', 'user', $google);
+        model(RememberTokenModel::class)->issue($google);
 
         (new LowercaseUserEmails())->up();
+        (new MergeCaseDuplicateAccounts())->up();
 
         $this->assertSame('solo@example.com', $users->find($solo)->email);
-        $this->assertSame('Dup@Example.com', $users->find($first)->email, 'a case-duplicate group is left untouched');
-        $this->assertSame($first, (int) $users->findByEmail('dup@example.com')->id, 'the oldest account answers');
-        $this->assertSame(['dup@example.com'], array_keys($users->caseDuplicateEmails()));
+        $this->assertNull($users->find($google), 'the newer account is gone');
+        $survivor = $users->find($oldest);
+        $this->assertSame('dup@example.com', $survivor->email);
+        $this->assertSame('Original', $survivor->name);
+        $this->assertSame('g-sub', $survivor->google_id);
+        $this->assertSame('2026-01-01 10:00:00', $survivor->email_verified_at);
+        $this->assertSame(1, (int) $survivor->isadmin);
+        $this->assertNotNull($users->attemptLogin('dup@example.com', 'secret123'), 'the original password stays');
 
-        $adminId = (int) $users->createUser('Admin', 'admin@example.com', 'secret123', 10, 3);
-        $page    = $this->withSession(['isLoggedIn' => true, 'userid' => $adminId, 'username' => 'Admin', 'isadmin' => 3])
-            ->get('admin/users');
-        $page->assertOK();
-        $page->assertSee('Some addresses belong to more than one account');
-        $page->assertSee('#' . $first . ' First (Dup@Example.com)');
+        $this->assertSame($oldest, (int) $ideas->find($own)->authorid);
+        $this->assertSame($oldest, (int) model(CommentModel::class)->find($commentId)->userid);
+        $this->assertSame(3, (int) $votes->forUserAndIdea($oldest, $shared)->number, 'the larger of two votes on one idea is kept');
+        $this->assertSame(3, (int) $ideas->find($shared)->votes);
+        $this->assertSame(2, (int) $votes->forUserAndIdea($oldest, $only)->number);
+        $this->assertSame(2, (int) $ideas->find($only)->votes);
+        $this->assertSame(0, $votes->where('userid', $google)->countAllResults());
+        $this->assertSame(9, (int) $survivor->votes, 'the balance is the survivor\'s');
+        $this->assertTrue($followers->isFollowing($shared, $oldest));
+        $this->assertTrue($followers->isFollowing($only, $oldest));
+        $this->assertSame(0, $followers->where('user_id', $google)->countAllResults());
+        $this->assertSame(1, model(FlagModel::class)->where('userid', $oldest)->countAllResults());
+        $this->assertSame(1, model(LogModel::class)->where('toid', $oldest)->countAllResults());
+        $this->assertSame(0, model(RememberTokenModel::class)->where('user_id', $google)->countAllResults());
+        $this->assertSame($oldest, (int) $users->findByGoogleId('g-sub')->id, 'Google sign-in now reaches the merged account');
     }
 
-    public function testAdministratorsSeeNoNoticeWithoutDuplicates(): void
+    public function testMergeLeavesUniqueAccountsAlone(): void
     {
-        $users   = model(UserModel::class);
-        $adminId = (int) $users->createUser('Admin', 'admin@example.com', 'secret123', 10, 3);
-        $users->createUser('Member', 'member@example.com', 'secret123', 10);
+        $users = model(UserModel::class);
+        $a     = (int) $users->createUser('A', 'a@example.com', 'secret123', 10);
+        $b     = (int) $users->createUser('B', 'b@example.com', 'secret123', 10);
 
-        $this->assertSame([], $users->caseDuplicateEmails());
-        $this->withSession(['isLoggedIn' => true, 'userid' => $adminId, 'username' => 'Admin', 'isadmin' => 3])
-            ->get('admin/users')->assertDontSee('Some addresses belong to more than one account');
+        (new MergeCaseDuplicateAccounts())->up();
+
+        $this->assertSame('a@example.com', $users->find($a)->email);
+        $this->assertSame('b@example.com', $users->find($b)->email);
+    }
+
+    private function votableIdea(string $title, int $authorId, int $catId): int
+    {
+        $id = model(IdeaModel::class)->addIdea($title, 'A description long enough to be accepted.', $authorId, $catId);
+        model(IdeaModel::class)->update($id, ['status' => 'considered']);
+
+        return $id;
     }
 
     /** Inserts an account the way older versions did, keeping the letter case. */
-    private function insertRaw(string $name, string $email): int
+    private function insertRaw(string $name, string $email, array $extra = []): int
     {
-        $this->db->table('users')->insert([
+        $this->db->table('users')->insert($extra + [
             'name' => $name, 'email' => $email, 'pass' => password_hash('secret123', PASSWORD_DEFAULT),
             'votes' => 10, 'isadmin' => 0, 'banned' => 0, 'role_id' => 2,
         ]);
