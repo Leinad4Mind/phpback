@@ -257,12 +257,25 @@ class IdeaModel extends Model
         return $this->getInsertID();
     }
 
-    public function adjustVotes(int $id, int $delta): void
+    /**
+     * Changes the vote tally in one statement. With $statuses, only an idea in
+     * one of them is changed; the row lock this takes also makes a concurrent
+     * status change wait for the vote to finish.
+     *
+     * @param list<string>|null $statuses
+     */
+    public function adjustVotes(int $id, int $delta, ?array $statuses = null): bool
     {
-        $idea = $this->find($id);
-        if ($idea !== null) {
-            $this->update($id, ['votes' => (int) $idea->votes + $delta]);
+        $builder = $this->builder()->where('id', $id);
+        if ($statuses !== null) {
+            $builder->whereIn('status', $statuses);
         }
+        if ($delta === 0) {
+            return $builder->countAllResults() === 1;
+        }
+
+        return $builder->set('votes', 'votes ' . ($delta > 0 ? '+ ' : '- ') . abs($delta), false)->update()
+            && $this->db->affectedRows() === 1;
     }
 
     public function adjustComments(int $id, int $delta): void

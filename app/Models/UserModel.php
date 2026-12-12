@@ -173,13 +173,21 @@ class UserModel extends Model
         return $this->db->transComplete() && $removed;
     }
 
+    /**
+     * Moves vote credits in one statement, so concurrent requests cannot lose
+     * an update. A debit fails, changing nothing, when the balance is too low.
+     */
     public function addVotes(int $id, int $delta): bool
     {
-        $user = $this->find($id);
-        if ($user === null) {
-            return false;
+        if ($delta === 0) {
+            return $this->find($id) !== null;
         }
 
-        return $this->update($id, ['votes' => (int) $user->votes + $delta]);
+        $builder = $this->builder()->where('id', $id)->set('votes', 'votes ' . ($delta > 0 ? '+ ' : '- ') . abs($delta), false);
+        if ($delta < 0) {
+            $builder->where('votes >=', -$delta);
+        }
+
+        return $builder->update() && $this->db->affectedRows() === 1;
     }
 }

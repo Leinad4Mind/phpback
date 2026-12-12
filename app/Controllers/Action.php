@@ -147,17 +147,10 @@ class Action extends BaseController
     {
         $id     = (int) $this->request->getPost('id');
         $userId = current_user_id();
-        $success = false;
 
-        $votes = model(VoteModel::class);
-        $vote  = $votes->find($id);
-
-        if ($vote !== null && (int) $vote->userid === $userId) {
-            model(IdeaModel::class)->adjustVotes((int) $vote->ideaid, -(int) $vote->number);
-            model(UserModel::class)->addVotes($userId, (int) $vote->number);
-            $votes->delete($id);
-            $success = true;
-        }
+        $votes   = model(VoteModel::class);
+        $vote    = $votes->find($id);
+        $success = $votes->removeVote($id, $userId);
 
         if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
             $idea = $vote ? model(IdeaModel::class)->getIdea((int) $vote->ideaid) : null;

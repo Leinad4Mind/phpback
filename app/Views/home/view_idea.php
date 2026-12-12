@@ -37,7 +37,7 @@
     <div class="flex flex-col sm:flex-row gap-6">
         
         <!-- Left Column: Voting -->
-        <?php if (is_logged_in()): ?>
+        <?php if (is_logged_in() && in_array($idea->status, \App\Models\VoteModel::VOTABLE_STATUSES, true)): ?>
         <div class="shrink-0" data-vue-component="VoteButton" data-props="<?= esc(json_encode([
             'ideaId' => (int) $idea->id,
             'initialTotalVotes' => (int) $idea->votes,
@@ -64,9 +64,11 @@
         <div class="flex flex-col items-center sm:w-24 shrink-0 bg-muted/30 rounded-lg p-4 border border-dashed">
             <div class="text-3xl font-bold text-primary mb-1"><?= esc(number_format((int) $idea->votes)) ?></div>
             <div class="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-4"><?= esc($lang['label_votes']) ?></div>
+            <?php if (! is_logged_in()): ?>
             <div class="flex flex-col items-center w-full">
                 <a href="<?= base_url('login') ?>" class="text-[10px] uppercase font-semibold text-primary hover:underline"><?= esc($lang['text_login_to_vote']) ?></a>
             </div>
+            <?php endif; ?>
         </div>
         <?php endif; ?>
 
