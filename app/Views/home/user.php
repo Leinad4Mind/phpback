@@ -126,19 +126,35 @@
         <form name="password-change-form" method="post" action="<?= base_url('action/changepassword') ?>" onsubmit="return validatePasswordForm()" class="space-y-4">
             <?= csrf_field() ?>
             <div class="space-y-2">
-                <label class="text-sm font-medium leading-none"><?= esc($lang['form_password_old']) ?></label>
-                <input type="password" name="old" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
+                <label for="OldPassword" class="text-sm font-medium leading-none"><?= esc($lang['form_password_old']) ?></label>
+                <?= view('components/password_input', [
+                    'inputId' => 'OldPassword',
+                    'inputName' => 'old',
+                    'autocomplete' => 'current-password',
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
             </div>
             <div class="space-y-2">
-                <label class="text-sm font-medium leading-none flex justify-between">
+                <label for="NewPassword" class="text-sm font-medium leading-none flex justify-between">
                     <?= esc($lang['form_password_new']) ?>
                     <span id="password-error-show" class="text-xs text-destructive"></span>
                 </label>
-                <input type="password" name="new" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" minlength="6" required>
+                <?= view('components/password_input', [
+                    'inputId' => 'NewPassword',
+                    'inputName' => 'new',
+                    'autocomplete' => 'new-password',
+                    'minlength' => 6,
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
             </div>
             <div class="space-y-2">
-                <label class="text-sm font-medium leading-none"><?= esc($lang['from_password_new_repeat']) ?></label>
-                <input type="password" name="rnew" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" required>
+                <label for="RepeatNewPassword" class="text-sm font-medium leading-none"><?= esc($lang['from_password_new_repeat']) ?></label>
+                <?= view('components/password_input', [
+                    'inputId' => 'RepeatNewPassword',
+                    'inputName' => 'rnew',
+                    'autocomplete' => 'new-password',
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
             </div>
             <button type="submit" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 w-full">
                 <?= esc($lang['label_change_password']) ?>

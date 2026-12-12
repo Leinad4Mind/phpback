@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => 'مرتب‌سازی بر اساس عنوان',
     'label_order_by_votes' => 'مرتب‌سازی بر اساس آرا',
     'label_password' => 'رمز عبور',
+    'label_show_password' => 'نمایش رمز عبور',
+    'label_hide_password' => 'پنهان کردن رمز عبور',
     'label_post_new_idea' => 'افزودن ایده جدید',
     'label_previous' => 'قبلی',
     'label_profiles' => 'پروفایل',

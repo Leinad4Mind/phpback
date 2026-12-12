@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => 'เรียงตามหัวข้อ',
     'label_order_by_votes' => 'เรียงตามคะแนนโหวต',
     'label_password' => 'รหัสผ่าน',
+    'label_show_password' => 'แสดงรหัสผ่าน',
+    'label_hide_password' => 'ซ่อนรหัสผ่าน',
     'label_post_new_idea' => 'โพสต์ไอเดียใหม่',
     'label_previous' => 'ก่อนหน้า',
     'label_profiles' => 'โปรไฟล์',

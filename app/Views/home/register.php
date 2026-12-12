@@ -61,12 +61,25 @@
                     <?= esc($lang['form_password']) ?>
                     <span id="password-error-show" class="text-xs text-destructive"></span>
                 </label>
-                <input type="password" id="InputPassword" name="password" minlength="6" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" placeholder="<?= esc($lang['form_password'], 'attr') ?>" required>
+                <?= view('components/password_input', [
+                    'inputId' => 'InputPassword',
+                    'inputName' => 'password',
+                    'placeholder' => $lang['form_password'],
+                    'autocomplete' => 'new-password',
+                    'minlength' => 6,
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
             </div>
             
             <div class="space-y-2">
                 <label for="InputPassword2" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['form_repeat_password']) ?></label>
-                <input type="password" id="InputPassword2" name="password2" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" placeholder="<?= esc($lang['form_repeat_password'], 'attr') ?>" required>
+                <?= view('components/password_input', [
+                    'inputId' => 'InputPassword2',
+                    'inputName' => 'password2',
+                    'placeholder' => $lang['form_repeat_password'],
+                    'autocomplete' => 'new-password',
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
             </div>
             
             <?php if ($recaptchapublic !== ''): ?>

@@ -62,7 +62,13 @@
             
             <div class="space-y-2">
                 <label for="InputPassword" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"><?= esc($lang['form_password']) ?></label>
-                <input type="password" id="InputPassword" name="password" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" placeholder="<?= esc($lang['form_password'], 'attr') ?>" required>
+                <?= view('components/password_input', [
+                    'inputId' => 'InputPassword',
+                    'inputName' => 'password',
+                    'placeholder' => $lang['form_password'],
+                    'autocomplete' => 'current-password',
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
             </div>
             
             <div class="pt-2">

@@ -2,6 +2,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+.password-input::-ms-reveal {
+  display: none;
+}
+
 @theme {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));

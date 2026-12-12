@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => 'Sorteer op Titel',
     'label_order_by_votes' => 'Sorteer op Stemmen',
     'label_password' => 'Wachtwoord',
+    'label_show_password' => 'Wachtwoord tonen',
+    'label_hide_password' => 'Wachtwoord verbergen',
     'label_post_new_idea' => 'Nieuw idee toevoegen',
     'label_previous' => 'Vorige',
     'label_profiles' => 'Profielen',

@@ -32,10 +32,15 @@
                     <input type="email" name="email" class="flex h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" placeholder="<?= esc($lang['label_email'] ?? 'Email', 'attr') ?>" required>
                 </div>
                 
-                <div class="relative">
-                    <svg class="absolute left-3 top-3 h-4 w-4 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                    <input type="password" name="password" class="flex h-10 w-full rounded-md border border-input bg-background pl-10 pr-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" placeholder="<?= esc($lang['label_password'] ?? 'Password', 'attr') ?>" required>
-                </div>
+                <label for="AdminPassword" class="sr-only"><?= esc($lang['label_password'] ?? 'Password') ?></label>
+                <?= view('components/password_input', [
+                    'inputId' => 'AdminPassword',
+                    'inputName' => 'password',
+                    'placeholder' => $lang['label_password'] ?? 'Password',
+                    'autocomplete' => 'current-password',
+                    'showLock' => true,
+                    'lang' => $lang,
+                ], ['saveData' => false]) ?>
                 
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-11 mt-4">
                     <?= esc($lang['label_login'] ?? 'Log In') ?>

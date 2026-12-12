@@ -118,6 +118,8 @@ return [
     'label_order_by_title' => 'Ordenar por Título',
     'label_order_by_votes' => 'Ordenar por Votos',
     'label_password' => 'Palavra-passe',
+    'label_show_password' => 'Mostrar palavra-passe',
+    'label_hide_password' => 'Ocultar palavra-passe',
     'label_post_new_idea' => 'Adicionar uma nova ideia',
     'label_previous' => 'Anterior',
     'label_profiles' => 'Perfis',

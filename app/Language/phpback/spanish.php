@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => 'Ordenar por Título',
     'label_order_by_votes' => 'Ordenar por Votos',
     'label_password' => 'Contraseña',
+    'label_show_password' => 'Mostrar contraseña',
+    'label_hide_password' => 'Ocultar contraseña',
     'label_post_new_idea' => 'Publicar nueva idea',
     'label_previous' => 'Anterior',
     'label_profiles' => 'Perfiles',

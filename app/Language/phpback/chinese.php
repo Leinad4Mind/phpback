@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => '按标题排序',
     'label_order_by_votes' => '按票数排序',
     'label_password' => '密码',
+    'label_show_password' => '显示密码',
+    'label_hide_password' => '隐藏密码',
     'label_post_new_idea' => '提交新的想法',
     'label_previous' => '上一页',
     'label_profiles' => '简介',

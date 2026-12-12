@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => 'タイトルで並べ替え',
     'label_order_by_votes' => '投票数で並べ替え',
     'label_password' => 'パスワード',
+    'label_show_password' => 'パスワードを表示',
+    'label_hide_password' => 'パスワードを非表示',
     'label_post_new_idea' => '新しいアイデアを投稿する',
     'label_previous' => '前へ',
     'label_profiles' => 'プロフィール',

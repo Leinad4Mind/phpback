@@ -117,6 +117,8 @@ return [
     'label_order_by_title' => 'Urutkan berdasarkan Judul',
     'label_order_by_votes' => 'Urutkan berdasarkan Suara',
     'label_password' => 'Kata Sandi',
+    'label_show_password' => 'Tampilkan kata sandi',
+    'label_hide_password' => 'Sembunyikan kata sandi',
     'label_post_new_idea' => 'Buat ide baru',
     'label_previous' => 'Sebelumnya',
     'label_profiles' => 'Profil',

@@ -78,8 +78,12 @@
                         <input type="text" name="db_user" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-sm font-medium leading-none">Password</label>
-                        <input type="password" name="db_pass" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                        <label for="DatabasePassword" class="text-sm font-medium leading-none">Password</label>
+                        <?= view('components/password_input', [
+                            'inputId' => 'DatabasePassword',
+                            'inputName' => 'db_pass',
+                            'required' => false,
+                        ], ['saveData' => false]) ?>
                     </div>
                 </div>
                 
@@ -124,8 +128,13 @@
                         </div>
                         
                         <div class="space-y-2">
-                            <label class="text-sm font-medium leading-none">Password <span class="text-muted-foreground font-normal">(min. 6 characters)</span></label>
-                            <input type="password" name="admin_password" minlength="6" required class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                            <label for="NewAdminPassword" class="text-sm font-medium leading-none">Password <span class="text-muted-foreground font-normal">(min. 6 characters)</span></label>
+                            <?= view('components/password_input', [
+                                'inputId' => 'NewAdminPassword',
+                                'inputName' => 'admin_password',
+                                'autocomplete' => 'new-password',
+                                'minlength' => 6,
+                            ], ['saveData' => false]) ?>
                         </div>
                     </div>
                 </div>
