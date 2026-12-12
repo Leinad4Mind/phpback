@@ -54,10 +54,10 @@ ingress:
   tls:
     enabled: true
     secretName: phpback-tls
-  # Addresses of the Ingress proxy as seen by the pod. Required with TLS at the
-  # Ingress: see "TLS terminated at the Ingress" below.
+  # Addresses of the Ingress proxy as seen by the pod: on k3s, the pod network.
+  # Required with TLS at the Ingress: see "TLS terminated at the Ingress" below.
   trustedProxyCIDRs:
-    - 10.42.5.0/28
+    - 10.42.0.0/16
 ```
 
 Save these overrides as `values.yaml`. The base URL is derived from the Ingress unless you set `app.baseURL` explicitly. When it is HTTPS, the chart needs either `ingress.trustedProxyCIDRs` or TLS in the pod (`service.tls.existingSecret`) and refuses to install without one, because the pod would otherwise redirect every request to HTTPS in a loop. Install or upgrade straight from the registry:
@@ -89,12 +89,18 @@ ingress:
     enabled: true
     secretName: phpback-ingress-tls
   trustedProxyCIDRs:
-    - 10.42.5.0/28
+    - 10.42.0.0/16
 ```
 
-Replace the example CIDR with the immediate Ingress proxy addresses as seen by
-Nginx. Use the narrowest range that covers the proxies and configure the Ingress
-controller to set `X-Forwarded-Proto` from the original client connection.
+Set the CIDR to the addresses the Ingress proxy connects from, as seen by the
+pod. On k3s, Traefik runs as a pod, so that is the cluster pod network,
+`10.42.0.0/16` unless the cluster was created with another `--cluster-cidr`.
+Other distributions use their own range: `kubectl get nodes -o
+jsonpath='{.items[*].spec.podCIDR}'` lists each node's slice of it, and the
+pod's Nginx access log shows the proxy address of every request. If the range
+does not include the proxy, pages answer 503 with an explanation instead of
+loading. Configure the Ingress controller to set `X-Forwarded-Proto` from the
+original client connection.
 PHPBack uses that protocol from the trusted proxies to send Secure cookies.
 Clients using a private ingress certificate need its issuing CA in their own
 trust store. [cert-manager Ingress](https://cert-manager.io/docs/usage/ingress/)

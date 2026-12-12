@@ -271,7 +271,7 @@ jobs:
           helm lint --strict helm/phpback \
             --set ingress.enabled=true,ingress.host=feedback.example.org \
             --set ingress.tls.enabled=true,ingress.tls.secretName=phpback-tls \
-            --set-string 'ingress.trustedProxyCIDRs[0]=10.42.5.0/28' \
+            --set-string 'ingress.trustedProxyCIDRs[0]=10.42.0.0/16' \
             --set persistence.existingClaim=phpback-data
           helm lint --strict helm/phpback \
             --set service.tls.existingSecret=phpback-backend-tls \
