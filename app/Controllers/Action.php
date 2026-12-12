@@ -129,6 +129,7 @@ class Action extends BaseController
         if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
             $newVote = model(VoteModel::class)->forUserAndIdea($userId, $ideaId);
             $idea = model(IdeaModel::class)->getIdea($ideaId);
+            $idea = $idea !== null && $this->canViewIdea($idea) ? $idea : null;
             return $this->response->setJSON([
                 'success' => $success, 
                 'ideaId' => $ideaId, 
@@ -139,8 +140,7 @@ class Action extends BaseController
             ]);
         }
 
-        $idea = model(IdeaModel::class)->getIdea($ideaId);
-        return redirect()->to($idea?->url ?? base_url());
+        return redirect()->to($this->visibleIdeaUrl($ideaId));
     }
 
     public function unvote()
@@ -198,7 +198,7 @@ class Action extends BaseController
     public function followIdea($id)
     {
         $idea = model(IdeaModel::class)->getIdea((int) $id);
-        if ($idea === null) {
+        if ($idea === null || ! $this->canViewIdea($idea)) {
             throw PageNotFoundException::forPageNotFound();
         }
 
@@ -262,7 +262,7 @@ class Action extends BaseController
             return redirect()->to('postidea/errorcat')->withInput();
         }
 
-        model(LogModel::class)->add(($this->lang('log_new_idea') ?: 'New idea') . ": {$title}", 'user', $userId);
+        model(LogModel::class)->add(($this->lang('log_new_idea') ?: 'New idea') . ": {$title}", 'user', $userId, $ideaId);
 
         // Tags (comma-separated)
         $tagsRaw = trim((string) $this->request->getPost('tags'));
@@ -345,12 +345,11 @@ class Action extends BaseController
             if ($this->request->isAJAX() || $this->request->getHeaderLine('Accept') === 'application/json') {
                 return $this->response->setJSON(['success' => false, 'error' => 'Invalid or empty content', 'csrfHash' => csrf_hash()]);
             }
-            $idea = model(IdeaModel::class)->getIdea($ideaId);
-            return redirect()->to($idea?->url ?? base_url());
+            return redirect()->to($this->visibleIdeaUrl($ideaId));
         }
 
         $idea = model(IdeaModel::class)->getIdea($ideaId);
-        if ($idea === null) {
+        if ($idea === null || ! $this->canViewIdea($idea)) {
             throw PageNotFoundException::forPageNotFound();
         }
 
@@ -394,8 +393,7 @@ class Action extends BaseController
             return $this->response->setJSON(['success' => true, 'csrfHash' => csrf_hash()]);
         }
 
-        $idea = model(IdeaModel::class)->getIdea($ideaId);
-        return redirect()->to($idea?->url ?? base_url());
+        return redirect()->to($this->visibleIdeaUrl($ideaId));
     }
 
     /* ------------------------------------------------------------------ */
@@ -546,6 +544,14 @@ class Action extends BaseController
         $message  = $template !== '' ? sprintf($template, $title, $idea->url) : "A new comment was posted on {$title}: {$idea->url}";
 
         $this->sendMail($message, sprintf((string) ($this->lang('log_commented') ?: 'New comment on #%s'), $ideaId), implode(', ', array_keys($emails)), true);
+    }
+
+    /** The idea's page when the user may see it, otherwise the home page. */
+    private function visibleIdeaUrl(int $ideaId): string
+    {
+        $idea = model(IdeaModel::class)->getIdea($ideaId);
+
+        return $idea !== null && $this->canViewIdea($idea) ? $idea->url : base_url();
     }
 
     private function lang(string $key): string

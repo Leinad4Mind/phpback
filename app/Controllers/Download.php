@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\AttachmentModel;
+use App\Models\IdeaModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Download extends BaseController
@@ -14,7 +15,8 @@ class Download extends BaseController
     public function attachment($id)
     {
         $attachment = model(AttachmentModel::class)->find((int) $id);
-        if ($attachment === null) {
+        $idea       = $attachment !== null ? model(IdeaModel::class)->find((int) $attachment->idea_id) : null;
+        if ($idea === null || ! $this->canViewIdea($idea)) {
             throw PageNotFoundException::forPageNotFound();
         }
 

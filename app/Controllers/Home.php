@@ -130,7 +130,7 @@ class Home extends BaseController
 
         $ideas = model(IdeaModel::class);
         $idea  = $ideas->getIdea((int) $id);
-        if ($idea === null) {
+        if ($idea === null || ! $this->canViewIdea($idea)) {
             return redirect()->to('/');
         }
 
@@ -194,8 +194,12 @@ class Home extends BaseController
 
         $comments = [];
         foreach (model(CommentModel::class)->forUser((int) $id, 20) as $comment) {
+            $idea = model(IdeaModel::class)->getIdea((int) $comment->ideaid);
+            if ($idea !== null && ! $this->canViewIdea($idea)) {
+                continue;
+            }
             $comments[] = [
-                'idea' => model(IdeaModel::class)->getIdea((int) $comment->ideaid),
+                'idea' => $idea,
                 'id'   => $comment->id,
                 'date' => $comment->date,
             ];
@@ -203,9 +207,19 @@ class Home extends BaseController
 
         $data             = $this->defaultData();
         $data['user']     = $user;
-        $data['logs']     = model(LogModel::class)->forTarget('user', (int) $id);
+        $data['logs']     = array_values(array_filter(
+            model(LogModel::class)->forTarget('user', (int) $id),
+            // Activity about an idea awaiting approval stays as private as the idea.
+            fn (object $log): bool => $log->idea_status === null || $this->canViewIdea((object) [
+                'status'   => $log->idea_status,
+                'authorid' => $log->idea_authorid,
+            ])
+        ));
         $data['comments'] = $comments;
-        $data['ideas']    = model(IdeaModel::class)->forUser((int) $id);
+        $data['ideas']    = array_values(array_filter(
+            model(IdeaModel::class)->forUser((int) $id),
+            fn (object $idea): bool => $this->canViewIdea($idea)
+        ));
         $data['error']    = $error;
 
         if (is_logged_in() && (int) $user->id === current_user_id()) {

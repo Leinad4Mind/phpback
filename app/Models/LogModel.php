@@ -25,7 +25,7 @@ class LogModel extends Model
 
     public function forTarget(string $type, int $toid, int $limit = 0): array
     {
-        $builder = $this->select('logs.*, users.name as user_name, ideas.title as idea_title')
+        $builder = $this->select('logs.*, users.name as user_name, ideas.title as idea_title, ideas.status as idea_status, ideas.authorid as idea_authorid')
                         ->join('users', 'users.id = logs.toid', 'left')
                         ->join('ideas', 'ideas.id = logs.idea_id', 'left')
                         ->where('logs.type', $type)

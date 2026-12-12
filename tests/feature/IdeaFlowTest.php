@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AttachmentModel;
 use App\Models\CategoryModel;
 use App\Models\CommentModel;
 use App\Models\IdeaModel;
@@ -228,6 +229,60 @@ final class IdeaFlowTest extends CIUnitTestCase
         $this->withSession($this->session())->post('action/editidea/' . $ideaId, ['title' => 'A stale version of the title'] + $changes)
             ->assertRedirectTo(site_url('editidea/' . $ideaId));
         $this->assertSame('Revised idea title', $ideas->find($ideaId)->title);
+    }
+
+    public function testIdeaAwaitingApprovalIsVisibleOnlyToAuthorAndModerators(): void
+    {
+        $title = 'Pending secret roadmap idea';
+        $this->withSession($this->session())->post('action/newidea', [
+            'title'       => $title,
+            'description' => 'A description long enough to be accepted.',
+            'category'    => $this->catId,
+        ]);
+        $ideaId = (int) model(IdeaModel::class)->getLastIdea()->id;
+        $otherId = (int) model(UserModel::class)->createUser('Other', 'other@example.com', 'secret123', 10, 0);
+        $other = ['isLoggedIn' => true, 'userid' => $otherId, 'username' => 'Other', 'email' => 'other@example.com', 'isadmin' => 0, 'role_id' => 2];
+        $founder = ['isLoggedIn' => true, 'userid' => 1, 'username' => 'Founder', 'email' => 'founder@example.com', 'isadmin' => 3, 'role_id' => 1];
+
+        $this->withSession([])->get('idea/' . $ideaId)->assertRedirectTo(base_url('/'));
+        $this->withSession($other)->get('idea/' . $ideaId)->assertRedirectTo(base_url('/'));
+        $this->assertPage($this->withSession($this->session())->get('idea/' . $ideaId), $title, true);
+        $this->assertPage($this->withSession($founder)->get('idea/' . $ideaId), $title, true);
+
+        $this->assertPage($this->withSession($other)->get('profile/' . $this->userId), $title, false);
+        $this->assertPage($this->withSession($this->session())->get('profile/' . $this->userId), $title, true);
+
+        $this->assertNotFound(fn () => $this->withSession($other)->post('action/comment', ['idea_id' => $ideaId, 'content' => 'Sneaky']));
+        $this->assertNotFound(fn () => $this->withSession($other)->post('action/follow-idea/' . $ideaId, ['follow' => '1']));
+        $vote = $this->withSession($other)->post('action/vote', ['ideaid' => $ideaId, 'votes' => 1]);
+        $vote->assertRedirectTo(base_url());
+        $this->assertSame(0, (int) model(IdeaModel::class)->find($ideaId)->votes);
+        $this->assertSame(0, model(CommentModel::class)->where('ideaid', $ideaId)->countAllResults());
+
+        $attachmentId = model(AttachmentModel::class)->insert([
+            'idea_id' => $ideaId, 'file_name' => 'plan.pdf', 'file_path' => 'missing.pdf',
+            'file_type' => 'application/pdf', 'file_size' => 1, 'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        $this->assertNotFound(fn () => $this->withSession($other)->get('download/attachment/' . $attachmentId));
+    }
+
+    private function assertNotFound(callable $request): void
+    {
+        try {
+            $request();
+        } catch (\CodeIgniter\Exceptions\PageNotFoundException) {
+            $this->addToAssertionCount(1);
+
+            return;
+        }
+
+        $this->fail('Expected a 404 Page Not Found');
+    }
+
+    private function assertPage(\CodeIgniter\Test\TestResponse $page, string $text, bool $visible): void
+    {
+        $page->assertOK();
+        $visible ? $page->assertSee($text) : $page->assertDontSee($text);
     }
 
     public function testCommentIncrementsCount(): void

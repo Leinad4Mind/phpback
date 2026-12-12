@@ -140,6 +140,17 @@ abstract class BaseController extends Controller
         return view($view, $data);
     }
 
+    /**
+     * Ideas awaiting approval ('new') are visible only to moderators and to
+     * their author; every other status is public.
+     */
+    protected function canViewIdea(object $idea): bool
+    {
+        return $idea->status !== 'new'
+            || is_admin(1)
+            || (is_logged_in() && current_user_id() === (int) $idea->authorid);
+    }
+
     protected function canEditIdea(object $idea): bool
     {
         $userId = current_user_id();
