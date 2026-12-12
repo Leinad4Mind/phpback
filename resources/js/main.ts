@@ -11,6 +11,7 @@ import CheckboxIsland from './components/CheckboxIsland.vue';
 import WysiwygEditorIsland from './components/WysiwygEditorIsland.vue';
 import ConfirmActionIsland from './components/ConfirmActionIsland.vue';
 import PasswordToggle from './components/PasswordToggle.vue';
+import IdeaPreviewIsland from './components/IdeaPreviewIsland.vue';
 
 // Define a registry of island components
 const components: Record<string, Component> = {
@@ -25,6 +26,7 @@ const components: Record<string, Component> = {
     WysiwygEditorIsland,
     ConfirmActionIsland,
     PasswordToggle,
+    IdeaPreviewIsland,
 };
 
 export function mountIslands(root: ParentNode = document): void {

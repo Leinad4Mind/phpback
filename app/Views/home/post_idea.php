@@ -93,7 +93,18 @@
             <input type="file" name="attachment" id="attachment" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-secondary file:text-secondary-foreground file:h-full file:px-4 file:-mx-3 file:-my-2 file:mr-3 file:cursor-pointer hover:file:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx">
         </div>
         
-        <div class="pt-4 border-t">
+        <div class="pt-4 border-t space-y-3">
+            <div data-vue-component="IdeaPreviewIsland" data-props="<?= esc(json_encode([
+                'endpoint' => site_url('action/preview-idea'),
+                'csrfTokenName' => csrf_token(),
+                'labels' => [
+                    'preview' => $lang['label_preview_idea'],
+                    'close' => $lang['label_close_idea_preview'],
+                    'checkLinks' => $lang['text_idea_preview_links'],
+                    'attachment' => $lang['label_attachment'],
+                    'error' => $lang['error_request_failed'],
+                ],
+            ]), 'attr') ?>"></div>
             <button type="submit" class="inline-flex w-full items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-8">
                 <?= esc($lang['label_submit']) ?>
             </button>

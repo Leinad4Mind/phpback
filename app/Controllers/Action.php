@@ -221,6 +221,23 @@ class Action extends BaseController
         return $redirect;
     }
 
+    public function previewIdea()
+    {
+        $description = $this->request->getPost('description');
+        if (! is_string($description) || strlen($description) > 65535) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'csrfHash' => csrf_hash(),
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'description' => purify_html(trim($description)),
+            'csrfHash' => csrf_hash(),
+        ]);
+    }
+
     public function newidea()
     {
         $userId = current_user_id();

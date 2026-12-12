@@ -94,6 +94,24 @@ final class IdeaFlowTest extends CIUnitTestCase
         $this->withSession($admin)->post('adminaction/ideastatus', ['id' => $idea, 'status' => 'planned']);
     }
 
+    public function testPreviewFormatsDescriptionWithoutPublishing(): void
+    {
+        $route = 'action/preview-idea';
+        $this->post($route, ['description' => '<p>Draft</p>'])->assertRedirectTo(site_url('login'));
+        $result = $this->withSession($this->session())->post($route, [
+            'description' => '<p><strong>Draft</strong> <a href="https://example.com">link</a></p><script>void(0)</script>',
+        ]);
+
+        $result->assertOK();
+        $payload = json_decode($result->getJSON(), true);
+        $this->assertTrue($payload['success']);
+        $this->assertArrayHasKey('csrfHash', $payload);
+        $this->assertStringContainsString('<strong>Draft</strong>', $payload['description']);
+        $this->assertStringContainsString('href="https://example.com"', $payload['description']);
+        $this->assertStringNotContainsString('<script', $payload['description']);
+        $this->assertNull(model(IdeaModel::class)->getLastIdea());
+    }
+
     public function testNewIdeaSavesTags(): void
     {
         $this->withSession($this->session())->post('action/newidea', [
