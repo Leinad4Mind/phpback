@@ -8,6 +8,7 @@ use App\Models\IdeaModel;
 use App\Models\SettingModel;
 use App\Models\TagModel;
 use App\Models\UserModel;
+use App\Models\VoteModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -82,6 +83,54 @@ final class IdeaFlowTest extends CIUnitTestCase
 
         $this->assertSame(1, model(CommentModel::class)->where('ideaid', $ideaId)->countAllResults());
         $this->assertSame(1, (int) model(IdeaModel::class)->find($ideaId)->comments);
+    }
+
+    public function testUserCanCastChangeAndWithdrawAVote(): void
+    {
+        $ideas  = model(IdeaModel::class);
+        $users  = model(UserModel::class);
+        $votes  = model(VoteModel::class);
+        $ideaId = $ideas->addIdea('An idea worth voting for', 'A description long enough for an idea.', $this->userId, $this->catId);
+        $ideas->approve($ideaId);
+
+        $this->withSession($this->session())->withHeaders(['Accept' => 'application/json'])
+            ->post('action/vote', ['ideaid' => $ideaId, 'votes' => 3])
+            ->assertJSONFragment(['success' => true, 'totalVotes' => 3], true);
+        $voteId = (int) $votes->forUserAndIdea($this->userId, $ideaId)->id;
+        $this->assertSame(7, (int) $users->find($this->userId)->votes);
+
+        $this->withSession($this->session())->withHeaders(['Accept' => 'application/json'])
+            ->post('action/vote', ['ideaid' => $ideaId, 'votes' => 1])
+            ->assertJSONFragment(['success' => true, 'totalVotes' => 1, 'userVoteId' => $voteId], true);
+        $this->assertSame(9, (int) $users->find($this->userId)->votes);
+
+        $this->withSession($this->session())->withHeaders(['Accept' => 'application/json'])
+            ->post('action/unvote', ['id' => $voteId])
+            ->assertJSONFragment(['success' => true, 'totalVotes' => 0], true);
+        $this->assertNull($votes->find($voteId));
+        $this->assertSame(0, (int) $ideas->find($ideaId)->votes);
+        $this->assertSame(10, (int) $users->find($this->userId)->votes);
+    }
+
+    public function testUserCannotWithdrawAnotherUsersVote(): void
+    {
+        $ideas  = model(IdeaModel::class);
+        $users  = model(UserModel::class);
+        $votes  = model(VoteModel::class);
+        $ideaId = $ideas->addIdea('An idea with another vote', 'A description long enough for an idea.', $this->userId, $this->catId);
+        $ideas->approve($ideaId);
+
+        $voterId = (int) $users->createUser('Voter', 'voter@example.com', 'secret123', 10);
+        $this->assertTrue($votes->castVote($ideaId, $voterId, 2));
+        $voteId = (int) $votes->forUserAndIdea($voterId, $ideaId)->id;
+
+        $this->withSession($this->session())->withHeaders(['Accept' => 'application/json'])
+            ->post('action/unvote', ['id' => $voteId])
+            ->assertJSONFragment(['success' => false, 'totalVotes' => 2], true);
+        $this->assertNotNull($votes->find($voteId));
+        $this->assertSame(2, (int) $ideas->find($ideaId)->votes);
+        $this->assertSame(8, (int) $users->find($voterId)->votes);
+        $this->assertSame(10, (int) $users->find($this->userId)->votes);
     }
 
     public function testGuestCannotPostIdea(): void
