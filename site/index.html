@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PHPBack — open source feedback system</title>
+  <meta name="description" content="PHPBack is an open source feedback system: collect ideas from your community, let people vote, and show what is planned, started and done. Self-hosted, PHP 8.2+, GPLv3.">
+  <meta property="og:title" content="PHPBack — open source feedback system">
+  <meta property="og:description" content="Collect ideas, let your community vote, and show what is planned, started and done. Self-hosted on PHP 8.2+, MySQL or MariaDB.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#159e89">
+  <link rel="icon" href="favicon.ico">
+  <style>
+    :root {
+      --brand: #159e89;
+      --brand-strong: #0e7a6a;
+      --bg: #ffffff;
+      --bg-soft: #f5f7f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #52606d;
+      --border: #e2e8f0;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --considered: #f1f5f9; --considered-text: #334155;
+      --planned: #fff1e0; --planned-text: #9a4d00;
+      --started: #e3f7ea; --started-text: #17663a;
+      --completed: #e6efff; --completed-text: #1d4ed8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --brand: #2cc4ab;
+        --brand-strong: #5fd9c4;
+        --bg: #0b1220;
+        --bg-soft: #111a2b;
+        --card: #142035;
+        --text: #e6ebf2;
+        --muted: #a3b0c2;
+        --border: #243149;
+        --code-bg: #060b15;
+        --code-text: #dbe4f0;
+        --considered: #1e293b; --considered-text: #cbd5e1;
+        --planned: #3b2a12; --planned-text: #fdba74;
+        --started: #133224; --started-text: #86efac;
+        --completed: #172a4d; --completed-text: #93b4ff;
+      }
+      .logo { filter: brightness(1.25); }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body {
+      margin: 0;
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    a { color: var(--brand-strong); }
+    a:hover { text-decoration-thickness: 2px; }
+    :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+    a, button { cursor: pointer; }
+    .wrap { width: min(1100px, 100% - 2.5rem); margin-inline: auto; }
+    .skip { position: absolute; left: -999px; top: .5rem; background: var(--card); padding: .5rem 1rem; }
+    .skip:focus { left: .5rem; z-index: 10; }
+
+    header.site { border-bottom: 1px solid var(--border); }
+    header.site .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; flex-wrap: wrap; }
+    .logo { height: 30px; width: auto; display: block; }
+    nav ul { list-style: none; display: flex; gap: 1.25rem; margin: 0; padding: 0; flex-wrap: wrap; }
+    nav a { color: var(--muted); text-decoration: none; font-weight: 500; }
+    nav a:hover { color: var(--text); }
+
+    .hero { padding-block: 4rem 3rem; display: grid; grid-template-columns: 1.1fr 1fr; gap: 3rem; align-items: center; }
+    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-block: 2.5rem 2rem; } }
+    .eyebrow { color: var(--brand-strong); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .8rem; margin: 0 0 .75rem; }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; margin: 0 0 1rem; letter-spacing: -.02em; }
+    .lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.75rem; max-width: 36rem; }
+    .actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .75rem 1.2rem; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid transparent; white-space: nowrap; }
+    .btn-primary { background: var(--brand); color: #fff; }
+    @media (prefers-color-scheme: dark) { .btn-primary { color: #04211c; } }
+    .btn-primary:hover { background: var(--brand-strong); }
+    .btn-secondary { border-color: var(--border); color: var(--text); background: var(--card); }
+    .btn-secondary:hover { border-color: var(--muted); }
+    .meta { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
+
+    .preview { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; box-shadow: 0 12px 32px -18px rgba(15, 23, 42, .35); }
+    .preview h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .75rem; }
+    .idea { display: flex; align-items: center; gap: .9rem; padding: .7rem 0; border-top: 1px solid var(--border); }
+    .idea:first-of-type { border-top: 0; }
+    .votes { min-width: 3.25rem; text-align: center; border: 1px dashed var(--border); border-radius: 8px; padding: .25rem .4rem; }
+    .votes strong { display: block; font-size: 1.15rem; color: var(--brand-strong); line-height: 1.2; }
+    .votes span { font-size: .65rem; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; }
+    .idea p { margin: 0; font-weight: 600; font-size: .95rem; }
+    .badge { display: inline-block; white-space: nowrap; border-radius: 999px; padding: .05rem .55rem; font-size: .72rem; font-weight: 600; margin-top: .2rem; }
+    .b-considered { background: var(--considered); color: var(--considered-text); }
+    .b-planned { background: var(--planned); color: var(--planned-text); }
+    .b-started { background: var(--started); color: var(--started-text); }
+    .b-completed { background: var(--completed); color: var(--completed-text); }
+
+    section { padding-block: 3.5rem; }
+    section.soft { background: var(--bg-soft); border-block: 1px solid var(--border); }
+    h2.title { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 .5rem; letter-spacing: -.01em; }
+    .intro { color: var(--muted); margin: 0 0 2rem; max-width: 44rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+    .card h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+    .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+    .install { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+    .install .card p { margin-bottom: .85rem; }
+    .code { position: relative; }
+    /* The copy button sits in a band above the first line, so long commands never run under it. */
+    .code pre { padding-top: 2.5rem; }
+    pre { margin: 0; background: var(--code-bg); color: var(--code-text); border-radius: 10px; padding: 1rem 1rem; overflow-x: auto; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .copy { position: absolute; top: .45rem; right: .45rem; font: 600 .75rem system-ui, sans-serif; color: var(--code-text); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: 6px; padding: .2rem .55rem; }
+    .copy:hover { background: rgba(255, 255, 255, .16); }
+    ul.checks { padding-left: 1.2rem; margin: 0; }
+    ul.checks li { margin-bottom: .4rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+    p code, li code { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 4px; padding: .05rem .3rem; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+    footer { border-top: 1px solid var(--border); padding-block: 2rem; color: var(--muted); font-size: .9rem; }
+    footer .wrap { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    footer ul { list-style: none; display: flex; gap: 1rem; padding: 0; margin: 0; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site">
+    <div class="wrap">
+      <a href="./" aria-label="PHPBack home"><img class="logo" src="phpback.svg" alt="PHPBack" width="187" height="30"></a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="https://github.com/Leinad4Mind/phpback/releases">Releases</a></li>
+          <li><a href="https://github.com/Leinad4Mind/phpback">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap hero">
+      <div>
+        <p class="eyebrow">Open source feedback system</p>
+        <h1>Collect ideas, let your community vote, show what comes next.</h1>
+        <p class="lead">PHPBack gives your users one place to suggest improvements, vote with a limited number of votes and follow ideas as they move from considered to planned, started and completed. Self-hosted, on your own PHP server or Kubernetes cluster.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/Leinad4Mind/phpback/releases/latest">Download the latest release</a>
+          <a class="btn btn-secondary" href="https://github.com/Leinad4Mind/phpback">View on GitHub</a>
+        </div>
+        <p class="meta">Latest version <strong data-version>2.3.2</strong> · PHP 8.2+ · MySQL or MariaDB · GPLv3</p>
+      </div>
+
+      <div class="preview" role="img" aria-label="Example of the public idea list: ideas with their vote counts and statuses">
+        <h2>Most voted ideas</h2>
+        <div class="idea"><div class="votes"><strong>128</strong><span>votes</span></div><div><p>Dark mode for the mobile app</p><span class="badge b-started">Started</span></div></div>
+        <div class="idea"><div class="votes"><strong>96</strong><span>votes</span></div><div><p>Export ideas and comments to a spreadsheet</p><span class="badge b-planned">Planned</span></div></div>
+        <div class="idea"><div class="votes"><strong>74</strong><span>votes</span></div><div><p>Weekly summary email of new ideas</p><span class="badge b-considered">Considered</span></div></div>
+        <div class="idea"><div class="votes"><strong>61</strong><span>votes</span></div><div><p>Keyboard shortcuts for moderators</p><span class="badge b-completed">Completed</span></div></div>
+      </div>
+    </div>
+
+    <section id="features" class="soft" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 class="title" id="features-title">Everything a feedback board needs</h2>
+        <p class="intro">A maintained continuation of PHPBack 1.3, rebuilt on CodeIgniter 4 with a new interface. Existing 1.3.x sites upgrade in place and keep their data and passwords.</p>
+        <div class="grid">
+          <article class="card"><h3>Ideas and votes</h3><p>Members spend a limited number of votes per idea, so the list reflects what matters most. Votes return when an idea is completed or declined.</p></article>
+          <article class="card"><h3>A public roadmap</h3><p>Move ideas through considered, planned, started, completed or declined, filter by category, status and tag, and approve new ideas before they appear.</p></article>
+          <article class="card"><h3>Follow and discuss</h3><p>Comment on ideas, follow them without spending votes and get an email when their status changes or the team replies.</p></article>
+          <article class="card"><h3>Write with care</h3><p>A rich text editor, attachments, tags, drafts that survive a closed tab and a preview of the formatted idea before posting.</p></article>
+          <article class="card"><h3>Sign-in options</h3><p>Email and password with confirmation and password recovery, Sign in with Google, and sign-in through a phpBB forum.</p></article>
+          <article class="card"><h3>Moderation</h3><p>Approve ideas, review flagged comments, ban or delete accounts, and give team members administration levels.</p></article>
+          <article class="card"><h3>Your look, your language</h3><p>Light and dark modes, your own logo and stylesheet, and the interface in 12 languages, from English and Portuguese to Japanese and Persian.</p></article>
+          <article class="card"><h3>Secure and accessible</h3><p>CSRF protection, rate limits, reCAPTCHA or Cloudflare Turnstile, keyboard navigation and vote announcements for screen readers.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <h2 class="title" id="install-title">Install</h2>
+        <p class="intro">Each release ships a ready-to-run ZIP, a container image and a Helm chart. Open <code>/install</code> afterwards to create the first administrator.</p>
+        <div class="install">
+          <article class="card">
+            <h3>Web server</h3>
+            <p>Download <code>phpback.zip</code> from the release assets. It already contains the PHP libraries and the compiled frontend, so no Composer or Node.js is needed. Point the document root at <code>public/</code>, configure <code>.env</code> and set a setup token.</p>
+            <div class="code"><pre><code>cp env .env
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+# PHPBACK_SETUP_TOKEN = &lt;that token&gt; in .env</code></pre><button class="copy" type="button">Copy</button></div>
+            <p style="margin-top:.85rem"><a href="https://github.com/Leinad4Mind/phpback#installation">Installation guide</a></p>
+          </article>
+          <article class="card">
+            <h3>Docker</h3>
+            <p>Run PHPBack with Nginx, PHP-FPM and MariaDB using the production example and the release image.</p>
+            <div class="code"><pre><code>docker pull ghcr.io/leinad4mind/phpback:v<span data-version>2.3.2</span></code></pre><button class="copy" type="button">Copy</button></div>
+            <p style="margin-top:.85rem"><a href="https://github.com/Leinad4Mind/phpback/tree/master/docs/deploy-example">Docker deployment guide</a></p>
+          </article>
+          <article class="card">
+            <h3>Kubernetes</h3>
+            <p>Install the Helm chart straight from the GitHub Container Registry, or add it as a dependency of your own chart.</p>
+            <div class="code"><pre><code>helm upgrade --install phpback \
+  oci://ghcr.io/leinad4mind/charts/phpback \
+  --version <span data-version>2.3.2</span> --values values.yaml</code></pre><button class="copy" type="button">Copy</button></div>
+            <p style="margin-top:.85rem"><a href="https://github.com/Leinad4Mind/phpback/tree/master/helm/phpback">Helm chart guide</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="soft" aria-labelledby="requirements-title">
+      <div class="wrap two">
+        <div>
+          <h2 class="title" id="requirements-title">Requirements</h2>
+          <ul class="checks">
+            <li>PHP 8.2 or newer (8.4 recommended) with <code>ctype</code>, <code>fileinfo</code>, <code>intl</code>, <code>mbstring</code> and <code>session</code></li>
+            <li>MySQL 8.0+ or MariaDB 11.4+</li>
+            <li>A web server serving <code>public/</code>, with write access for PHP to <code>writable/</code></li>
+            <li>Outgoing email, so members can confirm their address and recover their password</li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="title">Upgrading from 1.3.x</h2>
+          <p>Point <code>.env</code> at your existing database, with the same table prefix (often <code>voice_</code>), and open <code>/install</code> or run <code>php spark migrate</code>. Your ideas, votes and accounts stay; passwords keep working and are re-hashed on the next sign-in.</p>
+          <p><a href="https://github.com/Leinad4Mind/phpback/blob/master/CHANGELOG.md">What changed in each release</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>PHPBack is free software under the GPLv3. © 2014–2017 Ivan Diaz · © 2026–present Leinad4Mind.</p>
+      <ul>
+        <li><a href="https://github.com/Leinad4Mind/phpback">Source code</a></li>
+        <li><a href="https://github.com/Leinad4Mind/phpback/issues">Report an issue</a></li>
+        <li><a href="https://github.com/Leinad4Mind/phpback/blob/master/LICENSE.TXT">License</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    // Show the latest release without editing the page on every release.
+    fetch('https://api.github.com/repos/Leinad4Mind/phpback/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (release) {
+        var version = release && /^v?(\d+\.\d+\.\d+[\w.-]*)$/.exec(release.tag_name || '');
+        if (!version) return;
+        document.querySelectorAll('[data-version]').forEach(function (el) { el.textContent = version[1]; });
+      })
+      .catch(function () { /* keep the version written in the page */ });
+
+    document.querySelectorAll('.copy').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var text = button.previousElementSibling.innerText;
+        navigator.clipboard.writeText(text).then(function () {
+          button.textContent = 'Copied';
+          setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

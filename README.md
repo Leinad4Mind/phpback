@@ -1,4 +1,4 @@
-![PHPBack](http://www.phpback.org/images/logo_300.png)
+![PHPBack](public/img/phpback.svg)
 
 
 ## About
@@ -10,7 +10,7 @@ The frontend was rebuilt with **Tailwind CSS v4 + Vue 3 islands** (shadcn-vue co
 
 Users can also **Sign in with Google** (OAuth2 + PKCE, no extra dependencies): set the Client ID and Client Secret in Admin Panel → System Settings, and register the redirect URI shown there (`https://your-domain/auth/google/callback`) in the [Google Cloud Console](https://console.cloud.google.com/apis/credentials). Existing accounts are linked automatically by their verified Google email; unknown emails get a new account.
 
-Please, visit the project website for more information: [http://www.phpback.org/](http://www.phpback.org/)
+Please, visit the project website for more information: [leinad4mind.github.io/phpback](https://leinad4mind.github.io/phpback/)
 
 ## Requirements
 
