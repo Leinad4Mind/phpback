@@ -19,7 +19,7 @@ Each release publishes the chart to the GitHub Container Registry as an OCI arti
 | Chart | `oci://ghcr.io/leinad4mind/charts/phpback` |
 | Image | `ghcr.io/leinad4mind/phpback:v<version>` |
 
-The chart version matches the PHPBack release without the `v`; chart `2.3.0` deploys image `v2.3.0` unless you set `image.php.tag`. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
+The chart version matches the PHPBack release without the `v`. Chart `2.3.0` pins the multi-platform digest of image `v2.3.0`. Set `image.php.tag` explicitly to select a different image tag. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
 
 ```sh
 helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.0
@@ -121,8 +121,8 @@ If the old pod kept uploads in an `emptyDir`, copy that content to the new writa
 
 ## Publishing (maintainers)
 
-The `Distribution packages` workflow publishes the chart whenever it builds a release: when a `v*` tag is pushed or a GitHub release is published. It packages the chart with the tag's version, pushes it to `oci://ghcr.io/leinad4mind/charts` and only then publishes the GitHub release. A version that is already in the registry is never replaced.
+The `Distribution packages` workflow first publishes the multi-platform image and commits its digest to `helm/v<version>`. It then checks out that commit, lints the chart and verifies that the migration job and PHP-FPM deployment both use the digest. It publishes the OCI chart to `oci://ghcr.io/leinad4mind/charts` and attaches the same archive to the GitHub release. A version that is already in the registry is never replaced.
 
-To publish the chart for a release made before this step existed, run the workflow from the Actions tab with **Run workflow** and the tag, for example `v2.2.0`. It reuses the existing image and packages the chart from that tag.
+To retry a release, run the workflow from the Actions tab with **Run workflow** and the tag. It reuses the existing image. Select **Build the image if the specified tag has no image yet** if a previous run stopped before publishing it. For tags whose charts predate digest support, first backport the digest support to a branch named `helm/<tag>` based on that tag.
 
 The workflow uses the repository's GitHub token to associate the chart with PHPBack. Helm also sets `org.opencontainers.image.source` from the first `sources` entry in `Chart.yaml`. For the first publication, open the [chart package](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then choose **Package settings → Change visibility → Public**. GitHub creates GHCR packages with private visibility, including packages linked to a public repository.

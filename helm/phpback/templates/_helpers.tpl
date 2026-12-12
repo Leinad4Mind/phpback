@@ -3,7 +3,11 @@
 {{- end -}}
 
 {{- define "phpback.phpImage" -}}
+{{- if and .Values.image.php.digest (not .Values.image.php.tag) -}}
+{{- printf "%s@%s" .Values.image.php.repository .Values.image.php.digest -}}
+{{- else -}}
 {{- printf "%s:%s" .Values.image.php.repository (.Values.image.php.tag | default (printf "v%s" .Chart.AppVersion)) -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "phpback.baseURL" -}}

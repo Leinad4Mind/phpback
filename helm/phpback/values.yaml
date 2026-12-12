@@ -3,6 +3,7 @@ image:
   php:
     repository: ghcr.io/leinad4mind/phpback
     tag: ""
+    digest: ""
     pullPolicy: IfNotPresent
   nginx:
     repository: nginx
