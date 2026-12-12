@@ -13,12 +13,16 @@ on:
         description: Recreate the release assets for an existing tag and container image
         required: false
         type: string
+      build_missing_image:
+        description: Build the image if the specified tag has no image yet
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
-  group: distribution-${{ github.ref }}
+  group: distribution-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
 
 jobs:
   target:
@@ -33,12 +37,15 @@ jobs:
         env:
           EVENT_TAG: ${{ github.event.release.tag_name }}
           REQUESTED_TAG: ${{ inputs.tag }}
+          BUILD_MISSING_IMAGE: ${{ inputs.build_missing_image }}
         run: |
           tag="$EVENT_TAG"
           reuse_image=false
           if [[ -n "$REQUESTED_TAG" ]]; then
             tag="$REQUESTED_TAG"
-            reuse_image=true
+            if [[ "$BUILD_MISSING_IMAGE" != true ]]; then
+              reuse_image=true
+            fi
           elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" == release/v* ]]; then
             tag="${GITHUB_REF_NAME#release/}"
             reuse_image=true
@@ -103,15 +110,65 @@ jobs:
             build/phpback-phpbb-sso.zip
           if-no-files-found: error
 
-  helm:
-    needs: target
+  pin-chart:
+    needs: [target, image]
+    if: needs.target.outputs.tag != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.pin.outputs.commit }}
     env:
       RELEASE_TAG: ${{ needs.target.outputs.tag }}
+      SOURCE_REF: ${{ needs.target.outputs.source }}
+      IMAGE_REPOSITORY: ${{ needs.image.outputs.repository }}
+      IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.target.outputs.source }}
+          fetch-depth: 0
+      - name: Commit the published image digest
+        id: pin
+        run: |
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          branch="helm/$RELEASE_TAG"
+          if [[ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]]; then
+            git fetch origin "refs/heads/$branch"
+            git switch --detach FETCH_HEAD
+            git merge-base --is-ancestor "$SOURCE_REF" HEAD
+          fi
+          values=helm/phpback/values.yaml
+          yq -e '.image.php | has("digest")' "$values" >/dev/null
+          pinned=$(yq '.image.php.digest // ""' "$values")
+          if [[ -n "$pinned" && "$pinned" != "$IMAGE_DIGEST" ]]; then
+            echo "::error::Chart $RELEASE_TAG already pins a different image digest"
+            exit 1
+          fi
+          yq -i '.image.php.repository = strenv(IMAGE_REPOSITORY) | .image.php.digest = strenv(IMAGE_DIGEST)' "$values"
+          if ! git diff --quiet -- "$values"; then
+            git -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                commit -m "Pin PHPBack $RELEASE_TAG image digest" -- "$values"
+          fi
+          git push origin "HEAD:refs/heads/$branch"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  helm:
+    needs: [target, image, pin-chart]
+    if: |
+      !cancelled() && needs.target.result == 'success' &&
+      ((needs.target.outputs.tag == '' && needs.pin-chart.result == 'skipped') ||
+       needs.pin-chart.result == 'success')
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.target.outputs.tag }}
+      IMAGE_REPOSITORY: ${{ needs.image.outputs.repository }}
+      IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.pin-chart.outputs.commit || needs.target.outputs.source }}
       - uses: azure/setup-helm@v4
         with:
           version: v4.3.3
@@ -126,6 +183,10 @@ jobs:
           if [[ -n "$RELEASE_TAG" ]]; then
             helm package helm/phpback --destination build/helm \
               --version "${RELEASE_TAG#v}" --app-version "${RELEASE_TAG#v}"
+            expected="image: \"$IMAGE_REPOSITORY@$IMAGE_DIGEST\""
+            helm template phpback "build/helm/phpback-${RELEASE_TAG#v}.tgz" > "$RUNNER_TEMP/chart.yaml"
+            # The migration job and deployment both use the same immutable image.
+            test "$(grep -Fc "$expected" "$RUNNER_TEMP/chart.yaml")" -eq 2
           else
             helm package helm/phpback --destination build/helm
           fi
@@ -141,16 +202,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ needs.target.outputs.tag }}
+    outputs:
+      repository: ${{ steps.repository.outputs.repository }}
+      digest: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
-        if: needs.target.outputs.reuse_image != 'true'
-        with:
-          ref: ${{ needs.target.outputs.source }}
-      - uses: docker/setup-qemu-action@v3
-        if: needs.target.outputs.reuse_image != 'true'
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -159,14 +217,34 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Set image reference
         id: repository
-        run: echo "reference=ghcr.io/${GITHUB_REPOSITORY,,}:$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-      - name: Check the published image
-        if: needs.target.outputs.reuse_image == 'true'
+        run: |
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+          echo "reference=$repository:$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - name: Resolve an existing release image
+        id: existing
         env:
           IMAGE: ${{ steps.repository.outputs.reference }}
-        run: docker buildx imagetools inspect "$IMAGE"
+          REQUIRE_EXISTING: ${{ needs.target.outputs.reuse_image }}
+        run: |
+          if result=$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest.Digest}}' 2>&1); then
+            digest=$(jq -er . <<< "$result")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          elif [[ "$REQUIRE_EXISTING" == true ]] || ! grep -Eqi 'not found|manifest unknown' <<< "$result"; then
+            echo "$result" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        id: source
+        if: steps.existing.outputs.digest == ''
+        with:
+          ref: ${{ needs.target.outputs.source }}
+      - uses: docker/setup-qemu-action@v3
+        if: steps.existing.outputs.digest == ''
       - uses: docker/build-push-action@v6
-        if: needs.target.outputs.reuse_image != 'true'
+        id: build
+        if: steps.existing.outputs.digest == ''
         with:
           context: .
           file: docs/deploy-example/Dockerfile.php
@@ -175,7 +253,7 @@ jobs:
           tags: ${{ steps.repository.outputs.reference }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ steps.source.outputs.commit }}
             org.opencontainers.image.version=${{ needs.target.outputs.tag }}
 
   # Publish the chart as an OCI artifact, so `helm install oci://…` and chart
@@ -186,6 +264,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ needs.target.outputs.tag }}
+      IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -210,6 +289,11 @@ jobs:
             helm push "phpback-$version.tgz" "$registry"
           fi
           helm show chart "$registry/phpback" --version "$version"
+          published_digest=$(helm show values "$registry/phpback" --version "$version" | yq '.image.php.digest')
+          if [[ "$published_digest" != "$IMAGE_DIGEST" ]]; then
+            echo "::error::The published chart does not contain the expected image digest"
+            exit 1
+          fi
           {
             echo "### Helm chart"
             echo
