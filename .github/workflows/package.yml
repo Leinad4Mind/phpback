@@ -214,6 +214,8 @@ jobs:
             echo "### Helm chart"
             echo
             echo "\`helm upgrade --install phpback $registry/phpback --version $version\`"
+            echo
+            echo "[GitHub Packages]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pkgs/container/charts%2Fphpback)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:

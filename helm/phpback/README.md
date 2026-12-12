@@ -123,4 +123,6 @@ If the old pod kept uploads in an `emptyDir`, copy that content to the new writa
 
 The `Distribution packages` workflow publishes the chart whenever it builds a release: when a `v*` tag is pushed or a GitHub release is published. It packages the chart with the tag's version, pushes it to `oci://ghcr.io/leinad4mind/charts` and only then publishes the GitHub release. A version that is already in the registry is never replaced.
 
-To publish the chart for a release made before this step existed, run the workflow from the Actions tab with **Run workflow** and the tag, for example `v2.2.0`. It reuses the existing image and packages the chart from that tag. The first time, check the visibility of the new `charts/phpback` package in the repository's Packages settings; make it public if the chart should install without logging in.
+To publish the chart for a release made before this step existed, run the workflow from the Actions tab with **Run workflow** and the tag, for example `v2.2.0`. It reuses the existing image and packages the chart from that tag.
+
+The workflow uses the repository's GitHub token to associate the chart with PHPBack. Helm also sets `org.opencontainers.image.source` from the first `sources` entry in `Chart.yaml`. For the first publication, open the [chart package](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then choose **Package settings → Change visibility → Public**. GitHub creates GHCR packages with private visibility, including packages linked to a public repository.
