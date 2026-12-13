@@ -362,4 +362,40 @@ final class AdminTest extends CIUnitTestCase
         $page->assertOK();
         $page->assertSee('Idea left without category');
     }
+
+    public function testSecretSettingsAreMaskedWithAToggle(): void
+    {
+        $settings = model(SettingModel::class);
+        $values   = [
+            'smtp-pass' => 'smtp-secret', 'recaptchapublic' => 'site-key',
+            'recaptchaprivate' => 'captcha-secret', 'google_client_secret' => 'google-secret',
+        ];
+        foreach ($values + ['smtp-user' => 'mailer'] as $name => $value) {
+            $row = $settings->where('name', $name)->first();
+            $row === null ? $settings->insert(['name' => $name, 'value' => $value]) : $settings->updateValue((int) $row->id, $value);
+        }
+
+        $page = $this->withSession($this->adminSession())->get('admin/system');
+        $page->assertOK();
+        $document = new DOMDocument();
+        $document->loadHTML($page->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+
+        foreach ($values as $name => $value) {
+            $id    = 'setting-' . $settings->where('name', $name)->first()->id;
+            $input = $document->getElementById($id);
+            $this->assertNotNull($input, $name);
+            $this->assertSame('password', $input->getAttribute('type'), $name);
+            $this->assertSame($value, $input->getAttribute('value'), $name);
+            $this->assertSame('new-password', $input->getAttribute('autocomplete'), $name);
+            $this->assertFalse($input->hasAttribute('required'), $name);
+            $this->assertSame(1, $xpath->query("//label[@for='{$id}']")->length, $name . ' label');
+            $toggle = $xpath->query("//*[@data-vue-component='PasswordToggle'][contains(@data-props, '\"{$id}\"')]");
+            $this->assertSame(1, $toggle->length, $name . ' toggle');
+        }
+
+        $user = $document->getElementById('setting-' . $settings->where('name', 'smtp-user')->first()->id);
+        $this->assertSame('text', $user->getAttribute('type'));
+        $this->assertSame('off', $user->getAttribute('autocomplete'));
+    }
 }

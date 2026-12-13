@@ -4,6 +4,7 @@
     <?php endif; ?>
     <input type="password" id="<?= esc($inputId, 'attr') ?>" name="<?= esc($inputName, 'attr') ?>"
         class="password-input flex h-10 w-full rounded-md border border-input bg-background <?= empty($showLock) ? 'ps-3' : 'ps-10' ?> pe-11 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        <?php if (isset($value) && $value !== ''): ?>value="<?= esc($value, 'attr') ?>"<?php endif; ?>
         <?php if (isset($placeholder)): ?>placeholder="<?= esc($placeholder, 'attr') ?>"<?php endif; ?>
         <?php if (isset($autocomplete)): ?>autocomplete="<?= esc($autocomplete, 'attr') ?>"<?php endif; ?>
         <?php if (isset($minlength)): ?>minlength="<?= esc((string) $minlength, 'attr') ?>"<?php endif; ?>
