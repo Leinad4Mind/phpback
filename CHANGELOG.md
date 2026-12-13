@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.6] - 2026-12-13
+
 - **Update notice:** The System Settings page shows a link when a newer PHPBack release is published. The check runs at most every six hours; set `updatecheck.enabled = false` to turn it off.
 
 ## [v2.3.5] - 2026-12-13

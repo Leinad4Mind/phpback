@@ -82,7 +82,7 @@ For Kubernetes, use the [PHPBack Helm chart](helm/phpback/README.md) with the ma
 
 ```sh
 helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
-  --version 2.3.5 --namespace uservoice --create-namespace --values values.yaml
+  --version 2.3.6 --namespace uservoice --create-namespace --values values.yaml
 ```
 
 To use it as a dependency of another chart, add it to that chart's `Chart.yaml` and run `helm dependency update`:
@@ -90,7 +90,7 @@ To use it as a dependency of another chart, add it to that chart's `Chart.yaml` 
 ```yaml
 dependencies:
   - name: phpback
-    version: 2.3.5
+    version: 2.3.6
     repository: oci://ghcr.io/leinad4mind/charts
 ```
 
