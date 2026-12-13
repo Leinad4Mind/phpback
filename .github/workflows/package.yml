@@ -262,7 +262,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.pin-chart.outputs.commit || needs.target.outputs.source }}
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         with:
           version: v4.3.3
       - name: Validate and package the chart
@@ -378,7 +378,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         with:
           version: v4.3.3
       - uses: actions/download-artifact@v4
