@@ -141,7 +141,7 @@ final class HomeTest extends CIUnitTestCase
 
         // Same PHP process, as in a long-running worker.
         $settings->updateValue($id, 'portuguese-european');
-        $this->withSession([])->get('login')->assertSee('Esqueceu-se da palavra-passe?');
+        $this->withSession([])->get('login')->assertSee('Esqueceste-te da palavra-passe?');
 
         $settings->updateValue($id, 'english');
         $this->withSession([])->get('login')->assertSee('Forgot your password?');

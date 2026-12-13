@@ -11,7 +11,7 @@ use CodeIgniter\Email\Email;
  */
 trait CapturesMail
 {
-    /** @var list<array{to: string, subject: string, message: string}> */
+    /** @var list<array{fromName: string, to: string, subject: string, message: string}> */
     private array $mails = [];
 
     private function captureMail(): void
@@ -19,9 +19,13 @@ trait CapturesMail
         $this->mails = [];
         $mail        = $this->createMock(Email::class);
         $current     = [];
-        foreach (['clear', 'initialize', 'setFrom', 'setBCC'] as $method) {
+        foreach (['clear', 'initialize', 'setBCC'] as $method) {
             $mail->method($method)->willReturn($mail);
         }
+        $mail->method('setFrom')->willReturnCallback(static function ($from, $name = '') use (&$current, $mail) {
+            $current['fromName'] = (string) $name;
+            return $mail;
+        });
         $mail->method('setTo')->willReturnCallback(static function ($to) use (&$current, $mail) {
             $current['to'] = (string) $to;
             return $mail;

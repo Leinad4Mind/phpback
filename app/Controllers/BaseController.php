@@ -261,7 +261,7 @@ abstract class BaseController extends Controller
         $email = service('email');
         $email->clear();
         $email->initialize($settings->emailConfig());
-        $email->setFrom($from, 'PHPBack');
+        $email->setFrom($from, $settings->senderName());
         if ($blindCopy) {
             $email->setBCC($recipients);
         } else {

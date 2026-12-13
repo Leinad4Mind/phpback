@@ -54,6 +54,14 @@ class SettingModel extends Model
         return $this->update($id, ['value' => $value]);
     }
 
+    /** The name mail is sent under: the site's own title, so messages never mention the software. */
+    public function senderName(): string
+    {
+        $title = trim(preg_replace('/[\r\n]+/', ' ', (string) $this->get('title')));
+
+        return $title !== '' ? $title : 'PHPBack';
+    }
+
     /**
      * Builds a CodeIgniter 4 email configuration array from stored settings.
      *

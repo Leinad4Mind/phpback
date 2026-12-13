@@ -269,10 +269,13 @@ class Auth extends BaseController
         $lang = $this->langArray();
         model(LogModel::class)->add((($lang['log_user_registered'] ?? '') ?: 'New user') . ": {$name}({$email})", 'general', 0);
 
-        $title   = (string) ($settings->get('title') ?: 'PHPBack');
-        $message = "Welcome to our feedback: {$title}\n\nYour account has been created for {$email}.\n\nPlease log in here: " . base_url('login') . "\n";
+        $title = (string) ($settings->get('title') ?: 'PHPBack');
         if ($emailVerified) {
-            $this->sendMail($message, "New account - {$title}", $email);
+            $this->sendMail(
+                sprintf($lang['mail_welcome_body'] ?? "Welcome to %1\$s!\n\nYour account has been created for %2\$s.\n\nSign in here: %3\$s\n", $title, $email, site_url('login')),
+                sprintf($lang['mail_welcome_subject'] ?? 'New account - %s', $title),
+                $email
+            );
         } else {
             $this->sendVerificationEmail($user);
         }

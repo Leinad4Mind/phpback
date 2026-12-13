@@ -315,7 +315,7 @@ class Adminaction extends BaseController
         $email->clear();
         $config   = $settings->emailConfig();
         $email->initialize($config);
-        $email->setFrom((string) ($settings->get('mainmail') ?: 'noreply@example.com'), 'PHPBack');
+        $email->setFrom((string) ($settings->get('mainmail') ?: 'noreply@example.com'), $settings->senderName());
         $email->setTo($to);
         $email->setSubject(sprintf($this->lang('mail_test_subject') ?: 'Test email from %s', $title));
         $email->setMessage(sprintf($this->lang('mail_test_body') ?: "This is a test email from %1\$s.\n", $title, current_username() ?? ''));

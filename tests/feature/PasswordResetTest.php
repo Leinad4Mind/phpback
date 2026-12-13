@@ -63,6 +63,22 @@ final class PasswordResetTest extends CIUnitTestCase
         $this->withSession([])->get('login/resetsent')->assertSee('If an account uses that address');
     }
 
+    public function testMailCarriesTheSiteTitleAndNotTheSoftwareName(): void
+    {
+        $settings = model(SettingModel::class);
+        $settings->insert(['name' => 'title', 'value' => 'Ideias GoldTugAnime']);
+        $settings->insert(['name' => 'language', 'value' => 'portuguese-european']);
+        model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
+
+        $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com']);
+        $this->assertCount(1, $this->mails);
+        $mail = $this->mails[0];
+        $this->assertSame('Ideias GoldTugAnime', $mail['fromName']);
+        $this->assertSame('Escolhe uma nova palavra-passe - Ideias GoldTugAnime', $mail['subject']);
+        $this->assertStringContainsString('Abre esta ligação na próxima hora', $mail['message']);
+        $this->assertStringNotContainsString('PHPBack', $mail['subject'] . $mail['message']);
+    }
+
     public function testALinkSetsTheNewPasswordOnceAndEndsOtherSessions(): void
     {
         $users  = model(UserModel::class);
