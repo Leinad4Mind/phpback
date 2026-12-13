@@ -1,6 +1,6 @@
 ARG FRONTEND_SOURCE=local
 
-FROM --platform=$BUILDPLATFORM node:22-bookworm AS frontend-local
+FROM --platform=$BUILDPLATFORM node:26-bookworm AS frontend-local
 WORKDIR /source
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY app/ ./app/
 COPY resources/ ./resources/
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM node:22-bookworm AS frontend-registry
+FROM --platform=$BUILDPLATFORM node:26-bookworm AS frontend-registry
 WORKDIR /source
 ARG FRONTEND_PACKAGE
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true \

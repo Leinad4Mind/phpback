@@ -78,7 +78,7 @@ services:
 
   frontend:
     profiles: [test]
-    image: node:22-bookworm
+    image: node:26-bookworm
     working_dir: /app
     volumes:
       - ../../resources:/app/resources:ro
