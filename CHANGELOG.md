@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.5] - 2026-12-13
+
+- **phpBB sign-in:** When the forum makes members confirm their own email (Account activation: By user), PHPBack trusts that confirmation. New forum members can post straight away and receive no confirmation email, and earlier forum members whose PHPBack address matches the forum one are confirmed at their next sign-in. Update the forum extension to 1.2.0 to enable this; with other activation settings members still confirm by email.
+- **Footer:** "Powered by PHPBack" links to the project website.
+
 ## [v2.3.4] - 2026-12-13
 
 - **Service credentials for the founder only:** The SMTP settings, the Google sign-in client and the reCAPTCHA keys are shown to, and changed by, the founder account (#1) only. Other administrators keep every other setting and see a note instead.
