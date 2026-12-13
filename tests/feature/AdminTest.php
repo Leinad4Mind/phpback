@@ -11,17 +11,21 @@ use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\UserModel;
 use App\Models\VoteModel;
+use CodeIgniter\Config\Services;
+use CodeIgniter\Email\Email;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
 use DOMDocument;
 use DOMXPath;
+use Tests\Support\CapturesMail;
 
 /**
  * @internal
  */
 final class AdminTest extends CIUnitTestCase
 {
+    use CapturesMail;
     use DatabaseTestTrait;
     use FeatureTestTrait;
 
@@ -469,5 +473,81 @@ final class AdminTest extends CIUnitTestCase
         $otherId = (int) model(UserModel::class)->createUser('Second Admin', 'second@example.com', 'secret123', 10, 3);
         $other   = ['isLoggedIn' => true, 'userid' => $otherId, 'username' => 'Second Admin', 'email' => 'second@example.com', 'isadmin' => 3, 'role_id' => 1];
         $this->assertSame([$idOf('captcha_provider')], $fieldsIn($other, 'CAPTCHA'));
+    }
+
+    /** @return array<string, int> setting name => id, creating the rows that are missing */
+    private function emailSettings(array $values): array
+    {
+        $settings = model(SettingModel::class);
+        $ids      = [];
+        foreach ($values as $name => $value) {
+            $row = $settings->where('name', $name)->first();
+            $ids[$name] = $row === null ? (int) $settings->insert(['name' => $name, 'value' => $value]) : (int) $row->id;
+            if ($row !== null) {
+                $settings->updateValue((int) $row->id, $value);
+            }
+        }
+
+        return $ids;
+    }
+
+    public function testFounderSavesAndSendsATestEmail(): void
+    {
+        $this->captureMail();
+        $ids = $this->emailSettings(['mainmail' => 'team@example.com', 'smtp-host' => '', 'smtp-port' => '587', 'smtp-user' => 'mailer', 'smtp-pass' => 'secret']);
+
+        $result = $this->withSession($this->adminSession())->post('adminaction/editsettings', [
+            'setting-' . $ids['smtp-host'] => 'smtp.example.org',
+            'setting-' . $ids['smtp-port'] => '465',
+            'send_test_email'              => '1',
+        ]);
+
+        $result->assertSessionHas('emailTest', ['ok' => true, 'message' => 'Test email sent to admin@example.com. Check the inbox and the spam folder.']);
+        $this->assertSame('smtp.example.org', model(SettingModel::class)->find($ids['smtp-host'])->value, 'saved before testing');
+        $this->assertCount(1, $this->mails);
+        $this->assertSame('admin@example.com', $this->mails[0]['to']);
+        $this->assertSame('ssl', model(SettingModel::class)->emailConfig()['SMTPCrypto'], 'port 465 uses SSL');
+        Services::resetSingle('email');
+    }
+
+    public function testAFailedTestEmailShowsTheServerReply(): void
+    {
+        $mail = $this->createMock(Email::class);
+        foreach (['clear', 'initialize', 'setFrom', 'setTo', 'setSubject', 'setMessage'] as $method) {
+            $mail->method($method)->willReturn($mail);
+        }
+        $mail->method('send')->willReturn(false);
+        $mail->method('printDebugger')->willReturn('<pre>hello: 250 smtp.example.org</pre><pre>535 5.7.8 Username and Password not accepted</pre>');
+        Services::injectMock('email', $mail);
+        $this->emailSettings(['smtp-host' => 'smtp.example.org']);
+
+        $this->withSession($this->adminSession())->post('adminaction/editsettings', ['send_test_email' => '1']);
+        $page = $this->withSession()->get('admin/system');
+        $page->assertSee('The test email could not be sent.');
+        $page->assertSee('535 5.7.8 Username and Password not accepted');
+        Services::resetSingle('email');
+    }
+
+    public function testOnlyTheFounderSeesAndUsesTheTestButton(): void
+    {
+        $this->captureMail();
+        $ids = $this->emailSettings(['mainmail' => 'team@example.com', 'smtp-host' => 'smtp.example.org', 'smtp-port' => '587', 'smtp-user' => 'mailer', 'smtp-pass' => 'secret']);
+
+        $document = new DOMDocument();
+        $document->loadHTML($this->withSession($this->adminSession())->get('admin/system')->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+        $box   = "//fieldset[normalize-space(legend)='Email (SMTP)']";
+        $this->assertSame(
+            array_map(static fn (string $name): string => 'setting-' . $ids[$name], ['mainmail', 'smtp-host', 'smtp-port', 'smtp-user', 'smtp-pass']),
+            array_map(static fn ($node) => $node->getAttribute('id'), iterator_to_array($xpath->query($box . "//input[starts-with(@id, 'setting-')]")))
+        );
+        $this->assertSame(1, $xpath->query($box . "//button[@name='send_test_email']")->length);
+
+        $otherId = (int) model(UserModel::class)->createUser('Second Admin', 'second@example.com', 'secret123', 10, 3);
+        $other   = ['isLoggedIn' => true, 'userid' => $otherId, 'username' => 'Second Admin', 'email' => 'second@example.com', 'isadmin' => 3, 'role_id' => 1];
+        $this->assertStringNotContainsString('send_test_email', $this->withSession($other)->get('admin/system')->response()->getBody());
+        $this->withSession($other)->post('adminaction/editsettings', ['send_test_email' => '1'])->assertSessionMissing('emailTest');
+        $this->assertSame([], $this->mails);
+        Services::resetSingle('email');
     }
 }

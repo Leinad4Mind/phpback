@@ -41,8 +41,6 @@
                     $settingGroups = [
                         ['label' => $lang['label_settings_site'] ?? 'Site', 'hint' => null,
                          'names' => ['title', 'language', 'welcometext-title', 'welcometext-description', 'max_results', 'maxvotes']],
-                        ['label' => $lang['label_settings_email'] ?? 'Email', 'hint' => null,
-                         'names' => ['mainmail', 'smtp-host', 'smtp-port', 'smtp-user', 'smtp-pass']],
                         ['label' => 'CAPTCHA', 'hint' => $lang['text_captcha_keys_hint'] ?? 'Copy both keys from the dashboard of the selected provider for this domain. Leave the site key empty to turn the captcha off.',
                          'names' => ['captcha_provider', 'recaptchapublic', 'recaptchaprivate']],
                         ['label' => $lang['label_settings_google'] ?? 'Sign in with Google', 'hint' => null,
@@ -52,7 +50,9 @@
                     foreach ($settings as $setting) {
                         $settingsByName[$setting->name] = $setting;
                     }
-                    $listed = array_merge(...array_column($settingGroups, 'names'));
+                    // Email has its own box, with the test button.
+                    $emailNames = ['mainmail', 'smtp-host', 'smtp-port', 'smtp-user', 'smtp-pass'];
+                    $listed = array_merge($emailNames, ...array_column($settingGroups, 'names'));
                     $otherNames = array_values(array_filter(
                         array_keys($settingsByName),
                         static fn (string $name): bool => ! in_array($name, $listed, true) && ! str_starts_with($name, 'homepage_show_')
@@ -87,6 +87,7 @@
                     'homepage_show_recent'     => $lang['last_added_ideas'],
                 ];
             ?>
+            <div class="space-y-6">
             <div class="bg-card text-card-foreground border shadow-sm rounded-lg p-6">
                 <label class="text-sm font-medium leading-none"><?= esc($lang['label_homepage_sections'] ?? 'Homepage Sections') ?></label>
                 <div class="space-y-3 pt-3">
@@ -104,6 +105,32 @@
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </div>
+            </div>
+
+            <?php $emailSettings = array_values(array_filter(array_map(static fn (string $name) => $settingsByName[$name] ?? null, $emailNames))); ?>
+            <?php if ($emailSettings !== []): ?>
+            <div class="bg-card text-card-foreground border shadow-sm rounded-lg p-6">
+                <fieldset class="space-y-4">
+                    <legend class="text-sm font-semibold uppercase tracking-wider text-muted-foreground"><?= esc($lang['label_settings_email'] ?? 'Email (SMTP)') ?></legend>
+                    <p class="text-sm text-muted-foreground"><?= esc($lang['text_smtp_hint'] ?? 'Emails are sent from the main address through this SMTP server. Port 587 uses STARTTLS and port 465 uses SSL.') ?></p>
+                    <?php foreach ($emailSettings as $setting): ?>
+                        <?= view('admin/dashboard/setting_field', ['setting' => $setting, 'lang' => $lang, 'availableLanguages' => []], ['saveData' => false]) ?>
+                    <?php endforeach; ?>
+                    <?php if (! empty($isFounder)): ?>
+                        <?php $emailTest = session('emailTest'); ?>
+                        <?php if (is_array($emailTest)): ?>
+                            <p role="status" class="rounded-md border p-3 text-sm break-words <?= $emailTest['ok'] ? 'border-primary/20 bg-primary/5 text-foreground' : 'border-destructive/20 bg-destructive/10 text-destructive' ?>"><?= esc($emailTest['message']) ?></p>
+                        <?php endif; ?>
+                        <div class="space-y-2">
+                            <button type="submit" name="send_test_email" value="1" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2">
+                                <?= esc($lang['label_send_test_email'] ?? 'Save and send a test email') ?>
+                            </button>
+                            <p class="text-[0.8rem] text-muted-foreground"><?= esc(sprintf($lang['text_test_email_recipient'] ?? 'The test goes to %s.', (string) session('email'))) ?></p>
+                        </div>
+                    <?php endif; ?>
+                </fieldset>
+            </div>
+            <?php endif; ?>
             </div>
         </div>
 

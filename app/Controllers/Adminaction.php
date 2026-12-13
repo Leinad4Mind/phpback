@@ -187,7 +187,13 @@ class Adminaction extends BaseController
         }
         $this->log((string) $this->lang('log_settings'), 'system');
 
-        return redirect()->to('admin/system');
+        $redirect = redirect()->to('admin/system');
+        // "Save and send a test email": try the settings that were just saved.
+        if ($isFounder && $this->request->getPost('send_test_email') !== null) {
+            $redirect->with('emailTest', $this->sendTestEmail());
+        }
+
+        return $redirect;
     }
 
     public function editadmin()
@@ -292,6 +298,36 @@ class Adminaction extends BaseController
 
         $message = sprintf($this->lang('mail_idea_status_body'), $idea->title, $this->lang('idea_' . $status), $idea->url);
         $this->sendMail($message, $this->lang('mail_idea_status_subject'), implode(', ', $recipients), true);
+    }
+
+    /**
+     * Sends a test message to the founder with the saved email settings.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    private function sendTestEmail(): array
+    {
+        $settings = model(SettingModel::class);
+        $to       = (string) (model(UserModel::class)->find(current_user_id())->email ?? '');
+        $title    = (string) ($settings->get('title') ?: 'PHPBack');
+
+        $email = service('email');
+        $email->clear();
+        $email->initialize($settings->emailConfig());
+        $email->setFrom((string) ($settings->get('mainmail') ?: 'noreply@example.com'), 'PHPBack');
+        $email->setTo($to);
+        $email->setSubject(sprintf($this->lang('mail_test_subject') ?: 'Test email from %s', $title));
+        $email->setMessage(sprintf($this->lang('mail_test_body') ?: "This is a test email from %1\$s.\n", $title, current_username() ?? ''));
+
+        if ($email->send(false)) {
+            return ['ok' => true, 'message' => sprintf($this->lang('message_test_email_sent') ?: 'Test email sent to %s.', $to)];
+        }
+
+        // The debugger holds the SMTP commands and the server's replies, never the password.
+        $details = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) $email->printDebugger([])))));
+        log_message('error', 'Test email failed: {details}', ['details' => $details]);
+
+        return ['ok' => false, 'message' => trim(($this->lang('error_test_email') ?: 'The test email could not be sent.') . ' ' . mb_substr($details, 0, 600))];
     }
 
     private function lang(string $key): string

@@ -65,6 +65,8 @@ class SettingModel extends Model
             'protocol'    => 'smtp',
             'SMTPHost'    => (string) $this->get('smtp-host'),
             'SMTPPort'    => (int) ($this->get('smtp-port') ?: 25),
+            // Port 465 expects TLS from the first byte; the other ports upgrade with STARTTLS.
+            'SMTPCrypto'  => (int) $this->get('smtp-port') === 465 ? 'ssl' : 'tls',
             'SMTPUser'    => (string) $this->get('smtp-user'),
             'SMTPPass'    => (string) $this->get('smtp-pass'),
             'SMTPTimeout' => 7,
