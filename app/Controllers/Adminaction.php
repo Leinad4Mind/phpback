@@ -313,21 +313,46 @@ class Adminaction extends BaseController
 
         $email = service('email');
         $email->clear();
-        $email->initialize($settings->emailConfig());
+        $config   = $settings->emailConfig();
+        $email->initialize($config);
         $email->setFrom((string) ($settings->get('mainmail') ?: 'noreply@example.com'), 'PHPBack');
         $email->setTo($to);
         $email->setSubject(sprintf($this->lang('mail_test_subject') ?: 'Test email from %s', $title));
         $email->setMessage(sprintf($this->lang('mail_test_body') ?: "This is a test email from %1\$s.\n", $title, current_username() ?? ''));
 
-        if ($email->send(false)) {
+        // A refused connection or a failed TLS handshake arrives as a PHP warning. Left to the framework
+        // it becomes an exception the mailer swallows, and the reply below would only say that SMTP failed.
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+        try {
+            $sent = $email->send(false);
+        } finally {
+            restore_error_handler();
+        }
+        if ($sent) {
             return ['ok' => true, 'message' => sprintf($this->lang('message_test_email_sent') ?: 'Test email sent to %s.', $to)];
         }
 
         // The debugger holds the SMTP commands and the server's replies, never the password.
-        $details = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) $email->printDebugger([])))));
+        $details = (string) $email->printDebugger([]) . ' ' . implode(' ', array_unique($warnings));
+        $details = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($details))));
         log_message('error', 'Test email failed: {details}', ['details' => $details]);
 
-        return ['ok' => false, 'message' => trim(($this->lang('error_test_email') ?: 'The test email could not be sent.') . ' ' . mb_substr($details, 0, 600))];
+        // The reply that failed comes last, so keep the end of a long conversation.
+        if (mb_strlen($details) > 600) {
+            $details = '… ' . mb_substr($details, -600);
+        }
+        $message = ($this->lang('error_test_email') ?: 'The test email could not be sent.') . ' ' . $details;
+        // The mailer logs in only when both are set; without them it sends anonymously and most servers refuse.
+        if ($config['SMTPUser'] === '' || $config['SMTPPass'] === '') {
+            $message .= ' ' . ($this->lang('error_test_email_no_login') ?: 'PHPBack did not log in to the mail server because the SMTP user or password is empty. Fill in both and test again.');
+        }
+
+        return ['ok' => false, 'message' => trim($message)];
     }
 
     private function lang(string $key): string

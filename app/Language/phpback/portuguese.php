@@ -359,6 +359,7 @@ return [
     'text_test_email_recipient' => 'O teste é enviado para %s.',
     'message_test_email_sent' => 'Email de teste enviado para %s. Confira a caixa de entrada e a pasta de spam.',
     'error_test_email' => 'Não foi possível enviar o email de teste. O servidor de email respondeu:',
+    'error_test_email_no_login' => 'O PHPBack não fez login no servidor de email porque o usuário ou a senha SMTP estão vazios. Preencha os dois e teste novamente.',
     'mail_test_subject' => 'Email de teste de %s',
     'mail_test_body' => "Este é um email de teste de %1\$s. Se você está lendo, as configurações de email funcionam.\n\nEnviado das Configurações de Sistema por %2\$s.\n",
 ];

@@ -548,6 +548,41 @@ final class AdminTest extends CIUnitTestCase
         $page = $this->withSession()->get('admin/system');
         $page->assertSee('The test email could not be sent.');
         $page->assertSee('535 5.7.8 Username and Password not accepted');
+        $page->assertSee('the SMTP user or password is empty');
+        Services::resetSingle('email');
+    }
+
+    public function testARefusedConnectionSaysWhy(): void
+    {
+        Services::resetSingle('email');
+        // Port 1 on the loopback address refuses at once, the way a closed SMTP port does.
+        $this->emailSettings(['smtp-host' => '127.0.0.1', 'smtp-port' => '1', 'smtp-user' => 'mailer', 'smtp-pass' => 'secret']);
+
+        $this->withSession($this->adminSession())->post('adminaction/editsettings', ['send_test_email' => '1']);
+        $result = session('emailTest');
+        $this->assertFalse($result['ok']);
+        $this->assertStringStartsWith('The test email could not be sent.', $result['message']);
+        $this->assertStringContainsString('The following SMTP error was encountered', $result['message']);
+        $this->assertStringContainsString('Unable to connect to 127.0.0.1:1', $result['message']);
+        $this->assertStringNotContainsString('secret', $result['message']);
+        Services::resetSingle('email');
+    }
+
+    public function testALongFailedConversationKeepsTheFinalReply(): void
+    {
+        $mail = $this->createMock(Email::class);
+        foreach (['clear', 'initialize', 'setFrom', 'setTo', 'setSubject', 'setMessage'] as $method) {
+            $mail->method($method)->willReturn($mail);
+        }
+        $mail->method('send')->willReturn(false);
+        $mail->method('printDebugger')->willReturn('<pre>hello: ' . str_repeat('250-EXTENSION ', 80) . '</pre><pre>554 5.7.1 Sending as this sender is not allowed</pre>');
+        Services::injectMock('email', $mail);
+        $this->emailSettings(['smtp-host' => 'smtp.example.org', 'smtp-user' => 'mailer', 'smtp-pass' => 'secret']);
+
+        $this->withSession($this->adminSession())->post('adminaction/editsettings', ['send_test_email' => '1']);
+        $page = $this->withSession()->get('admin/system');
+        $page->assertSee('554 5.7.1 Sending as this sender is not allowed');
+        $page->assertDontSee('the SMTP user or password is empty');
         Services::resetSingle('email');
     }
 

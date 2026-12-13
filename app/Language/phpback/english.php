@@ -359,6 +359,7 @@ return [
     'text_test_email_recipient' => 'The test goes to %s.',
     'message_test_email_sent' => 'Test email sent to %s. Check the inbox and the spam folder.',
     'error_test_email' => 'The test email could not be sent. The mail server replied:',
+    'error_test_email_no_login' => 'PHPBack did not log in to the mail server because the SMTP user or password is empty. Fill in both and test again.',
     'mail_test_subject' => 'Test email from %s',
     'mail_test_body' => "This is a test email from %1\$s. If you are reading it, the email settings work.\n\nSent from System Settings by %2\$s.\n",
 ];
