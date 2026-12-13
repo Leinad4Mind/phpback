@@ -148,7 +148,17 @@ class bridge implements EventSubscriberInterface
             'board_id' => $settings['board_id'],
             'name' => html_entity_decode($member['username'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'email' => $member['user_email'],
+            'email_verified' => $this->email_verified(),
         ], 200, self::HEADERS);
+    }
+
+    /**
+     * True when the board makes members confirm their own address: new accounts stay
+     * inactive until the emailed key is used, and a changed address needs the same step.
+     */
+    private function email_verified(): bool
+    {
+        return (int) $this->config['require_activation'] === USER_ACTIVATION_SELF && (bool) $this->config['email_enable'];
     }
 
     private function member(int $id, string|false $ip): ?array

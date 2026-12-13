@@ -125,18 +125,24 @@ class PhpbbAuth extends BaseController
                 // A concurrent first login may have created the same identity.
                 $user = null;
             }
-            if ($user !== null) {
+            if ($user !== null && ! $identity['email_verified']) {
                 try {
                     $this->sendVerificationEmail($user);
                 } catch (\Exception) {
                     log_message('warning', 'PHPBack could not send confirmation mail to a new forum member.');
                 }
-            } else {
+            } elseif ($user === null) {
                 $user = $users->findByPhpbbUserId($phpbbUserId);
             }
         }
         if ($user === null) {
             return $this->failure();
+        }
+        // The forum confirmed this address, so the member does not confirm it again here.
+        if ($identity['email_verified'] && ! UserModel::isEmailVerified($user)
+            && UserModel::normalizeEmail((string) $user->email) === $identity['email']) {
+            $users->markEmailVerified((int) $user->id);
+            $user = $users->find((int) $user->id);
         }
         if (($days = UserModel::activeBanDays($user)) !== null) {
             return redirect()->to(site_url('login/banned/' . $days));
@@ -219,7 +225,7 @@ class PhpbbAuth extends BaseController
             && $pending['owner'] === $ownerId && $pending['expires'] > time() ? $pending : null;
     }
 
-    /** @return array{user_id: int, board_id: string, name: string, email: string}|null */
+    /** @return array{user_id: int, board_id: string, name: string, email: string, email_verified: bool}|null */
     private function exchange(PhpbbSso $settings, string $code, string $verifier): ?array
     {
         try {
@@ -248,6 +254,8 @@ class PhpbbAuth extends BaseController
             'board_id' => $body['board_id'],
             'name' => $name === '' ? 'phpBB ' . $body['user_id'] : mb_strcut($name, 0, 100),
             'email' => UserModel::normalizeEmail($body['email']),
+            // Older extensions do not send it; their members confirm by email as before.
+            'email_verified' => ($body['email_verified'] ?? false) === true,
         ];
     }
 

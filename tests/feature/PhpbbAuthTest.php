@@ -66,6 +66,35 @@ final class PhpbbAuthTest extends CIUnitTestCase
         $this->assertNull($users->findByEmail('new@example.test'));
     }
 
+    public function testAnAddressTheForumConfirmedNeedsNoSecondConfirmation(): void
+    {
+        $this->completeFlow([], ['email' => 'Forum-Member@example.test', 'email_verified' => true])->assertRedirectTo(site_url('/'));
+        $user = model(UserModel::class)->findByPhpbbUserId(12);
+        $this->assertTrue(UserModel::isEmailVerified($user));
+        $this->assertSame([], $this->mails);
+
+        // A truthy value that is not the boolean true does not vouch for the address.
+        $this->completeFlow([], ['user_id' => 13, 'email' => 'other@example.test', 'email_verified' => 'yes']);
+        $this->assertFalse(UserModel::isEmailVerified(model(UserModel::class)->findByPhpbbUserId(13)));
+        $this->assertSame(['other@example.test'], array_column($this->mails, 'to'));
+    }
+
+    public function testAReturningMemberIsConfirmedOnceTheForumVouchesForTheSameAddress(): void
+    {
+        $this->completeFlow()->assertRedirectTo(site_url('/'));
+        $users = model(UserModel::class);
+        $this->assertFalse(UserModel::isEmailVerified($users->findByPhpbbUserId(12)));
+
+        // A forum address that differs from the PHPBack one confirms nothing.
+        session()->destroy();
+        $this->completeFlow([], ['email' => 'changed@example.test', 'email_verified' => true]);
+        $this->assertFalse(UserModel::isEmailVerified($users->findByPhpbbUserId(12)));
+
+        session()->destroy();
+        $this->completeFlow([], ['email_verified' => true])->assertRedirectTo(site_url('/'));
+        $this->assertTrue(UserModel::isEmailVerified($users->findByPhpbbUserId(12)));
+    }
+
     public function testMatchingEmailRequiresExplicitLinkingAndKeepsTheLocalAccount(): void
     {
         $users = model(UserModel::class);
