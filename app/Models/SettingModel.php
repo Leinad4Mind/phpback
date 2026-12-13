@@ -6,6 +6,16 @@ use CodeIgniter\Model;
 
 class SettingModel extends Model
 {
+    /**
+     * Credentials for outside services. Only the founder account sees or
+     * changes them; other administrators manage the remaining settings.
+     */
+    public const FOUNDER_ONLY = [
+        'smtp-host', 'smtp-port', 'smtp-user', 'smtp-pass',
+        'google_client_id', 'google_client_secret',
+        'recaptchapublic', 'recaptchaprivate',
+    ];
+
     protected $table         = 'settings';
     protected $primaryKey    = 'id';
     protected $returnType    = 'object';

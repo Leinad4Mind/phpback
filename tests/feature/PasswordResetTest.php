@@ -209,6 +209,8 @@ final class PasswordResetTest extends CIUnitTestCase
     public function testIncompleteCaptchaRefusesRatherThanWavesThrough(): void
     {
         $this->configureCaptcha('turnstile', '');
+        // The founder (#1) is the only administrator who sees and fixes the captcha keys.
+        $founderId = (int) model(UserModel::class)->createUser('Founder', 'founder@example.com', 'secret123', 10, 3);
         model(UserModel::class)->createUser('Member', 'member@example.com', 'secret123', 10);
 
         $this->withSession([])->post('action/forgot-password', ['email' => 'member@example.com'])
@@ -219,12 +221,16 @@ final class PasswordResetTest extends CIUnitTestCase
         $this->assertSame([], $this->mails);
         $this->assertNull(model(UserModel::class)->findByEmail('someone@example.com'));
 
-        $adminId = (int) model(UserModel::class)->createUser('Admin', 'admin@example.com', 'secret123', 10, 3);
-        $admin   = ['isLoggedIn' => true, 'userid' => $adminId, 'username' => 'Admin', 'email' => 'admin@example.com', 'isadmin' => 3];
-        $this->withSession($admin)->get('admin/system')->assertSee('The captcha site key is set but its secret key is empty');
+        $this->assertSame(UserModel::FOUNDER_ID, $founderId);
+        $founder = ['isLoggedIn' => true, 'userid' => $founderId, 'username' => 'Founder', 'email' => 'founder@example.com', 'isadmin' => 3];
+        $this->withSession($founder)->get('admin/system')->assertSee('The captcha site key is set but its secret key is empty');
+
+        $otherId = (int) model(UserModel::class)->createUser('Admin', 'admin@example.com', 'secret123', 10, 3);
+        $other   = ['isLoggedIn' => true, 'userid' => $otherId, 'username' => 'Admin', 'email' => 'admin@example.com', 'isadmin' => 3];
+        $this->withSession($other)->get('admin/system')->assertDontSee('The captcha site key is set but its secret key is empty');
 
         $this->configureCaptcha('turnstile');
-        $this->withSession($admin)->get('admin/system')->assertDontSee('The captcha site key is set but its secret key is empty');
+        $this->withSession($founder)->get('admin/system')->assertDontSee('The captcha site key is set but its secret key is empty');
     }
 
     public function testCaptchaScriptsBindToTheirOwnForm(): void

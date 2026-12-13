@@ -130,10 +130,16 @@ class Admin extends BaseController
         $data['systemTab'] = in_array($tab, ['admin', 'categories', 'appearance'], true) ? $tab : 'general';
         $data['appearanceAvailable'] = model(AppearanceAssetModel::class)->isAvailable();
 
-        $data['settings']    = $settings->all();
+        // Service credentials never reach the page of an administrator other than the founder.
+        $data['isFounder'] = is_founder();
+        $data['settings']  = array_values(array_filter(
+            $settings->all(),
+            static fn (object $setting): bool => $data['isFounder'] || ! in_array($setting->name, SettingModel::FOUNDER_ONLY, true)
+        ));
         // A site key without its secret leaves registration and password recovery refusing everyone.
-        // Same test as the forms: any site key turns the captcha on.
-        $data['captchaIncomplete'] = (string) $settings->get('recaptchapublic') !== ''
+        // Same test as the forms: any site key turns the captcha on. Only the founder can fix it.
+        $data['captchaIncomplete'] = $data['isFounder']
+            && (string) $settings->get('recaptchapublic') !== ''
             && (string) $settings->get('recaptchaprivate') === '';
         $data['adminusers']  = model(UserModel::class)->getAdmins();
         $data['categories']  = model(CategoryModel::class)->getAllKeyed();

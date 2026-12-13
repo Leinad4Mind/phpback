@@ -34,6 +34,14 @@ if (! function_exists('current_username')) {
     }
 }
 
+if (! function_exists('is_founder')) {
+    /** The founder account (#1), always a full administrator. */
+    function is_founder(): bool
+    {
+        return is_logged_in() && current_user_id() === UserModel::FOUNDER_ID && (int) session()->get('isadmin') >= 3;
+    }
+}
+
 if (! function_exists('is_admin')) {
     /**
      * True when the current session has at least the given admin level.

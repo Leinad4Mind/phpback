@@ -26,6 +26,11 @@
             The captcha site key is set but its secret key is empty, so registration and password recovery are refused for everyone. Set the secret key, or clear the site key to turn the captcha off.
         </p>
     <?php endif; ?>
+    <?php if (empty($isFounder)): ?>
+        <p role="note" class="mb-6 rounded-md border bg-muted p-4 text-sm text-muted-foreground">
+            The SMTP, Google sign-in and reCAPTCHA credentials are only shown to, and changed by, the founder account (#1).
+        </p>
+    <?php endif; ?>
     <form role="form" method="post" action="<?= base_url('adminaction/editsettings') ?>" class="space-y-6">
         <?= csrf_field() ?>
 

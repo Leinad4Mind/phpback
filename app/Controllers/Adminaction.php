@@ -173,8 +173,13 @@ class Adminaction extends BaseController
 
     public function editsettings()
     {
-        $settings = model(SettingModel::class);
+        $settings  = model(SettingModel::class);
+        $isFounder = is_founder();
         foreach ($settings->all() as $setting) {
+            // Other administrators cannot change service credentials, even with a crafted request.
+            if (! $isFounder && in_array($setting->name, SettingModel::FOUNDER_ONLY, true)) {
+                continue;
+            }
             $value = $this->request->getPost('setting-' . $setting->id);
             if ($value !== null) {
                 $settings->updateValue((int) $setting->id, (string) $value);

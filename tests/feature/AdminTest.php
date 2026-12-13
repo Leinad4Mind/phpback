@@ -398,4 +398,50 @@ final class AdminTest extends CIUnitTestCase
         $this->assertSame('text', $user->getAttribute('type'));
         $this->assertSame('off', $user->getAttribute('autocomplete'));
     }
+
+    public function testOnlyTheFounderSeesAndChangesServiceCredentials(): void
+    {
+        $this->assertSame(UserModel::FOUNDER_ID, $this->adminId);
+        $settings = model(SettingModel::class);
+        $set = static function (string $name, string $value) use ($settings): int {
+            $row = $settings->where('name', $name)->first();
+            if ($row === null) {
+                return (int) $settings->insert(['name' => $name, 'value' => $value]);
+            }
+            $settings->updateValue((int) $row->id, $value);
+
+            return (int) $row->id;
+        };
+        $smtpPass = $set('smtp-pass', 'smtp-secret');
+        $google   = $set('google_client_secret', 'google-secret');
+        $captcha  = $set('recaptchaprivate', 'captcha-secret');
+        $titleId  = (int) $settings->where('name', 'title')->first()->id;
+
+        $otherId = (int) model(UserModel::class)->createUser('Second Admin', 'second@example.com', 'secret123', 10, 3);
+        $other   = ['isLoggedIn' => true, 'userid' => $otherId, 'username' => 'Second Admin', 'email' => 'second@example.com', 'isadmin' => 3, 'role_id' => 1];
+
+        $page = $this->withSession($other)->get('admin/system');
+        $page->assertOK();
+        $body = $page->response()->getBody();
+        foreach (['smtp-secret', 'google-secret', 'captcha-secret', 'setting-' . $smtpPass . '"'] as $hidden) {
+            $this->assertStringNotContainsString($hidden, $body);
+        }
+        $page->assertSee('only shown to, and changed by, the founder account');
+        $this->assertStringContainsString('name="setting-' . $titleId . '"', $body);
+
+        $this->withSession($other)->post('adminaction/editsettings', [
+            'setting-' . $titleId  => 'Renamed by another admin',
+            'setting-' . $smtpPass => 'hijacked',
+            'setting-' . $google   => 'hijacked',
+            'setting-' . $captcha  => 'hijacked',
+        ]);
+        $this->assertSame('Renamed by another admin', $settings->find($titleId)->value);
+        foreach ([$smtpPass => 'smtp-secret', $google => 'google-secret', $captcha => 'captcha-secret'] as $id => $value) {
+            $this->assertSame($value, $settings->find($id)->value);
+        }
+
+        $this->withSession($this->adminSession())->get('admin/system')->assertDontSee('only shown to, and changed by, the founder account');
+        $this->withSession($this->adminSession())->post('adminaction/editsettings', ['setting-' . $smtpPass => 'new-smtp-secret']);
+        $this->assertSame('new-smtp-secret', $settings->find($smtpPass)->value);
+    }
 }
