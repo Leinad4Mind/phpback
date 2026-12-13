@@ -12,7 +12,7 @@ x-db-dependency: &db-dependency
 
 services:
   db:
-    image: mariadb:11.4
+    image: mariadb:11.8
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: phpback
