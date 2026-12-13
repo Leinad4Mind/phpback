@@ -187,6 +187,7 @@ return [
     'label_status' => 'Status',
     'label_submit' => 'Submit',
     'label_system_settings' => 'System Settings',
+    'label_update_available' => 'Update available',
     'label_tag' => 'Tag',
     'label_tags' => 'Tags',
     'label_theme_dark' => 'Dark',

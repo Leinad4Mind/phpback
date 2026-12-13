@@ -138,6 +138,7 @@ return [
     'label_status' => 'Status',
     'label_submit' => 'Versturen',
     'label_system_settings' => 'Systeeminstellingen',
+    'label_update_available' => 'Update beschikbaar',
     'label_tag' => 'Tag',
     'label_tags' => 'Tags',
     'label_theme_dark' => 'Donker',

@@ -138,6 +138,7 @@ return [
     'label_status' => 'สถานะ',
     'label_submit' => 'ส่ง',
     'label_system_settings' => 'การตั้งค่าระบบ',
+    'label_update_available' => 'มีอัปเดตใหม่',
     'label_tag' => 'แท็ก',
     'label_tags' => 'แท็ก',
     'label_theme_dark' => 'มืด',

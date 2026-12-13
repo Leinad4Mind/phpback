@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\UpdateCheck;
 use App\Models\AppearanceAssetModel;
 use App\Models\CategoryModel;
 use App\Models\FlagModel;
@@ -144,6 +145,9 @@ class Admin extends BaseController
         $data['adminusers']  = model(UserModel::class)->getAdmins();
         $data['categories']  = model(CategoryModel::class)->getAllKeyed();
         $data['version']     = self::VERSION;
+        $updates             = new UpdateCheck();
+        $data['newerVersion'] = $updates->newerThan(self::VERSION);
+        $data['releaseUrl']  = $data['newerVersion'] === null ? null : $updates->releaseUrl($data['newerVersion']);
         $data['availableLanguages'] = $this->availableLanguages();
 
         return view('admin/dashboard/system', $data);

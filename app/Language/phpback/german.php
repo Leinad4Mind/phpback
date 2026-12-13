@@ -138,6 +138,7 @@ return [
     'label_status' => 'Status',
     'label_submit' => 'Übermitteln',
     'label_system_settings' => 'Systemeinstellungen',
+    'label_update_available' => 'Update verfügbar',
     'label_tag' => 'Tag',
     'label_tags' => 'Tags',
     'label_theme_dark' => 'Dunkel',

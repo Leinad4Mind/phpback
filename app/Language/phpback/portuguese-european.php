@@ -187,6 +187,7 @@ return [
     'label_status' => 'Estado',
     'label_submit' => 'Enviar',
     'label_system_settings' => 'Configurações de Sistema',
+    'label_update_available' => 'Atualização disponível',
     'label_tag' => 'Etiqueta',
     'label_tags' => 'Etiquetas',
     'label_theme_dark' => 'Escuro',

@@ -5,6 +5,9 @@
     <h2 class="text-2xl font-bold tracking-tight flex items-center gap-2">
         <?= esc($lang['label_system_settings'] ?? 'System Settings') ?>
         <span class="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">v<?= esc($version) ?></span>
+        <?php if (! empty($newerVersion)): ?>
+            <a href="<?= esc($releaseUrl, 'attr') ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive hover:underline"><?= esc(($lang['label_update_available'] ?? 'Update available') . ': v' . $newerVersion) ?></a>
+        <?php endif; ?>
     </h2>
     <p class="text-muted-foreground mt-1 text-sm"><?= esc($lang['text_system_desc'] ?? 'Configure global application settings and manage categories.') ?></p>
 </div>

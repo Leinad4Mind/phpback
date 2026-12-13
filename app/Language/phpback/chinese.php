@@ -138,6 +138,7 @@ return [
     'label_status' => '状态',
     'label_submit' => '提交',
     'label_system_settings' => '系统设置',
+    'label_update_available' => '有可用更新',
     'label_tag' => '标签',
     'label_tags' => '标签',
     'label_theme_dark' => '深色',

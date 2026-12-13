@@ -138,6 +138,7 @@ return [
     'label_status' => 'وضعیت',
     'label_submit' => 'ارسال',
     'label_system_settings' => 'تنظیمات سیستم',
+    'label_update_available' => 'به‌روزرسانی موجود است',
     'label_tag' => 'برچسب',
     'label_tags' => 'برچسب‌ها',
     'label_theme_dark' => 'تیره',

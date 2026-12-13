@@ -13,12 +13,17 @@ use App\Models\UserModel;
 use App\Models\VoteModel;
 use CodeIgniter\Config\Services;
 use CodeIgniter\Email\Email;
+use CodeIgniter\HTTP\Response;
+use CodeIgniter\HTTP\URI;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
+use Config\App;
+use Config\UpdateCheck;
 use DOMDocument;
 use DOMXPath;
 use Tests\Support\CapturesMail;
+use Tests\Support\QueuedMockCURLRequest;
 
 /**
  * @internal
@@ -48,6 +53,24 @@ final class AdminTest extends CIUnitTestCase
     private function adminSession(): array
     {
         return ['isLoggedIn' => true, 'userid' => $this->adminId, 'username' => 'Admin', 'email' => 'admin@example.com', 'isadmin' => 3, 'role_id' => 1];
+    }
+
+    public function testSystemPageLinksToANewerRelease(): void
+    {
+        $this->withSession($this->adminSession())->get('admin/system')->assertDontSee('Update available');
+
+        cache()->clean();
+        config(UpdateCheck::class)->enabled = true;
+        $mock = new QueuedMockCURLRequest(config(App::class), new URI(), new Response(config(App::class)));
+        $mock->setOutputs(['{"tag_name":"v99.0.0"}']);
+        Services::injectMock('curlrequest', $mock);
+        try {
+            $page = $this->withSession($this->adminSession())->get('admin/system');
+        } finally {
+            config(UpdateCheck::class)->enabled = false;
+        }
+        $page->assertSee('Update available: v99.0.0');
+        $page->assertSee('https://github.com/Leinad4Mind/phpback/releases/tag/v99.0.0');
     }
 
     public function testAdminAreaRequiresLogin(): void

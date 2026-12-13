@@ -54,6 +54,8 @@ php spark db:seed SettingsSeeder
 php spark db:seed RolesPermissionsSeeder
 ```
 
+The admin System Settings page shows when a newer release is out. The server asks the GitHub API for the latest release at most every six hours and sends no data about the site. To turn this off, set `updatecheck.enabled = false` in `.env`, or the environment variable `updatecheck_enabled=false` in a container.
+
 ## Building from source
 
 Run `composer install` in a Git checkout to set up a development copy with

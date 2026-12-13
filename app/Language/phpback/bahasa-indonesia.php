@@ -138,6 +138,7 @@ return [
     'label_status' => 'Status',
     'label_submit' => 'Kirim',
     'label_system_settings' => 'Pengaturan Sistem',
+    'label_update_available' => 'Pembaruan tersedia',
     'label_tag' => 'Tag',
     'label_tags' => 'Tag',
     'label_theme_dark' => 'Gelap',

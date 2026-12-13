@@ -138,6 +138,7 @@ return [
     'label_status' => 'Statut',
     'label_submit' => 'Soumettre',
     'label_system_settings' => 'Paramètres du Système',
+    'label_update_available' => 'Mise à jour disponible',
     'label_tag' => 'Tag',
     'label_tags' => 'Tags',
     'label_theme_dark' => 'Sombre',

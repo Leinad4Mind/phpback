@@ -138,6 +138,7 @@ return [
     'label_status' => 'ステータス',
     'label_submit' => '送信',
     'label_system_settings' => 'システム設定',
+    'label_update_available' => 'アップデートがあります',
     'label_tag' => 'タグ',
     'label_tags' => 'タグ',
     'label_theme_dark' => 'ダーク',

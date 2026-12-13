@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Update notice:** The System Settings page shows a link when a newer PHPBack release is published. The check runs at most every six hours; set `updatecheck.enabled = false` to turn it off.
+
 ## [v2.3.5] - 2026-12-13
 
 - **phpBB sign-in:** When the forum makes members confirm their own email (Account activation: By user), PHPBack trusts that confirmation. New forum members can post straight away and receive no confirmation email, and earlier forum members whose PHPBack address matches the forum one are confirmed at their next sign-in. Update the forum extension to 1.2.0 to enable this; with other activation settings members still confirm by email.

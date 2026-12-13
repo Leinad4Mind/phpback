@@ -38,6 +38,8 @@
         <const name="CONFIGPATH" value="./app/Config/"/>
         <const name="PUBLICPATH" value="./public/"/>
         <env name="CI_ENVIRONMENT" value="testing"/>
+        <!-- Tests never ask GitHub for releases; the update-check tests turn it back on. -->
+        <env name="updatecheck.enabled" value="false"/>
         <!-- Optional: point at a real MariaDB to run tests/database against it -->
         <!-- <env name="database.tests.hostname" value="127.0.0.1"/> -->
     </php>
