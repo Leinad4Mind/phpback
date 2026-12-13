@@ -66,7 +66,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ needs.target.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.source }}
           persist-credentials: false
@@ -150,7 +150,7 @@ jobs:
     if: github.event_name != 'push' || needs.target.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.source }}
 
@@ -216,7 +216,7 @@ jobs:
       IMAGE_REPOSITORY: ${{ needs.image.outputs.repository }}
       IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.source }}
           fetch-depth: 0
@@ -259,7 +259,7 @@ jobs:
       IMAGE_REPOSITORY: ${{ needs.image.outputs.repository }}
       IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.pin-chart.outputs.commit || needs.target.outputs.source }}
       - uses: azure/setup-helm@v4
@@ -332,7 +332,7 @@ jobs:
             echo "$result" >&2
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         id: source
         if: steps.existing.outputs.digest == ''
         with:
@@ -418,7 +418,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.source }}
           fetch-depth: 0
