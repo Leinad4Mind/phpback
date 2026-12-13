@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.3] - 2026-12-13
+
+- **System Settings:** Each setting appears once. Copies left by older installations or by two seeders running at the same time are removed on upgrade, keeping the value in use, and a unique index stops new ones. The SMTP password, the reCAPTCHA keys and the Google client secret are masked, with a button to show them.
+- **Helm behind a proxy:** When the proxy in front of the pod forwards HTTPS from an address outside `ingress.trustedProxyCIDRs`, pages answer 503 naming the setting to fix instead of redirecting in a loop. The examples use the k3s pod network, `10.42.0.0/16`.
+- **Website:** The project now has its own site at <https://leinad4mind.github.io/phpback/>.
+
+### Upgrading
+
+- The upgrade removes duplicate rows from the settings table and, on MySQL and MariaDB, converts `settings.name` from `TINYTEXT` to `VARCHAR(255)` to index it. Review System Settings afterwards: each field now shows the value the site was already using.
+
 ## [v2.3.2] - 2026-12-12
 
 - **Helm behind an Ingress with TLS:** Pages no longer fail with "Attempted to send a secure cookie over a non-secure connection". Set `ingress.trustedProxyCIDRs` to the Ingress proxy addresses so Nginx passes the HTTPS scheme they forward on to PHP, or serve HTTPS in the pod from a TLS Secret (`service.tls.existingSecret`), for example one issued by cert-manager from an internal CA. The chart refuses an HTTPS URL without either, which would otherwise redirect in a loop.

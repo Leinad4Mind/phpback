@@ -19,11 +19,11 @@ Each release publishes the chart to the GitHub Container Registry as an OCI arti
 | Chart | `oci://ghcr.io/leinad4mind/charts/phpback` |
 | Image | `ghcr.io/leinad4mind/phpback:v<version>` |
 
-The chart version matches the PHPBack release without the `v`. Chart `2.3.2` pins the multi-platform digest of image `v2.3.2`. Set `image.php.tag` explicitly to select a different image tag. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
+The chart version matches the PHPBack release without the `v`. Chart `2.3.3` pins the multi-platform digest of image `v2.3.3`. Set `image.php.tag` explicitly to select a different image tag. Helm 3.8 or newer reads OCI charts without extra configuration; Helm 4 is supported. List the published versions on the [package page](https://github.com/Leinad4Mind/phpback/pkgs/container/charts%2Fphpback), then inspect one:
 
 ```sh
-helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.2
-helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.2
+helm show chart oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.3
+helm show values oci://ghcr.io/leinad4mind/charts/phpback --version 2.3.3
 ```
 
 If the packages are private, log in first with a GitHub token that has `read:packages`:
@@ -64,11 +64,11 @@ Save these overrides as `values.yaml`. The base URL is derived from the Ingress 
 
 ```sh
 helm upgrade --install uservoice oci://ghcr.io/leinad4mind/charts/phpback \
-  --version 2.3.2 --namespace uservoice --create-namespace \
+  --version 2.3.3 --namespace uservoice --create-namespace \
   --values values.yaml --wait --timeout 5m
 ```
 
-The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.3.2.tgz`, instead of the `oci://` reference.
+The same command accepts the chart archive attached to each GitHub release, for example `./phpback-2.3.3.tgz`, instead of the `oci://` reference.
 
 ## HTTPS and private certificates
 
@@ -209,7 +209,7 @@ To deploy PHPBack as a subchart of your own chart, declare it in your `Chart.yam
 ```yaml
 dependencies:
   - name: phpback
-    version: 2.3.2
+    version: 2.3.3
     repository: oci://ghcr.io/leinad4mind/charts
 ```
 
