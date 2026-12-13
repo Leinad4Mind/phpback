@@ -25,7 +25,7 @@ COPY docs/deploy-example/default.conf /etc/nginx/conf.d/default.conf
 COPY public/ /var/www/html/public/
 COPY --from=frontend /source/public/dist/ /var/www/html/public/dist/
 
-FROM php:8.4-fpm AS php-base
+FROM php:8.6-fpm AS php-base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libonig-dev \
