@@ -20,7 +20,7 @@ RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true \
 
 FROM frontend-${FRONTEND_SOURCE} AS frontend
 
-FROM nginx:1.28-alpine AS nginx
+FROM nginx:1.31-alpine AS nginx
 COPY docs/deploy-example/default.conf /etc/nginx/conf.d/default.conf
 COPY public/ /var/www/html/public/
 COPY --from=frontend /source/public/dist/ /var/www/html/public/dist/
