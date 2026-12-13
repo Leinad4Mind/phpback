@@ -3,14 +3,13 @@ image:
   php:
     repository: ghcr.io/leinad4mind/phpback
     tag: ""
-    digest: ""
+    digest: "sha256:ba2647b9bc57992f3008332e60ed5a24bbb150ab96d0ed0834146100784c8d8e"
     pullPolicy: IfNotPresent
   nginx:
     repository: nginx
     tag: 1.28-alpine
     pullPolicy: IfNotPresent
 imagePullSecrets: []
-
 app:
   # With an Ingress, defaults to its host and TLS setting.
   baseURL: ""
@@ -20,11 +19,9 @@ app:
     configMapName: ""
     secretName: ""
     key: ca.crt
-
 installation:
   # Optional for an existing installation. Contains PHPBACK_SETUP_TOKEN for fresh web setup.
   existingSecret: ""
-
 phpbb:
   enabled: false
   # Forum base URL, including its directory when installed under a subpath.
@@ -35,27 +32,23 @@ phpbb:
   expectedBoardId: ""
   # Secret containing PHPBACK_SSO_CLIENT_SECRET.
   existingSecret: ""
-
 database:
   # DB_HOST, DB_NAME, DB_USER and DB_PASSWORD are required.
   # Other DB_* keys from the existing Uservoice Secret are optional.
   existingSecret: uservoice-secrets
   migrate: true
-
 persistence:
   enabled: true
   existingClaim: ""
   storageClass: ""
   size: 1Gi
   subPath: ""
-
 service:
   port: 80
   annotations: {}
   tls:
     # Optional kubernetes.io/tls Secret for encrypted traffic to Nginx in the pod.
     existingSecret: ""
-
 ingress:
   enabled: false
   className: ""
@@ -66,7 +59,6 @@ ingress:
   tls:
     enabled: false
     secretName: ""
-
 resources:
   php: {}
   nginx: {}
