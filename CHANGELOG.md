@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.4] - 2026-12-13
+
+- **Service credentials for the founder only:** The SMTP settings, the Google sign-in client and the reCAPTCHA keys are shown to, and changed by, the founder account (#1) only. Other administrators keep every other setting and see a note instead.
+- **System Settings layout:** Settings are grouped into Site, CAPTCHA and Sign in with Google, with the captcha provider next to its keys and a line explaining which key is public and which stays on the server.
+- **Email:** The sender address and SMTP settings have their own box with a "Save and send a test email" button for the founder; a failure shows the mail server's reply. Port 465 now connects with SSL, which it requires.
+
 ## [v2.3.3] - 2026-12-13
 
 - **System Settings:** Each setting appears once. Copies left by older installations or by two seeders running at the same time are removed on upgrade, keeping the value in use, and a unique index stops new ones. The SMTP password, the reCAPTCHA keys and the Google client secret are masked, with a button to show them.
