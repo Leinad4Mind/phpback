@@ -346,4 +346,11 @@ return [
     'error_reset_invalid' => 'This link is invalid, has expired or was already used. Ask for a new one.',
     'mail_reset_subject' => 'Choose a new password - %s',
     'mail_reset_body' => "Someone asked to choose a new password for your account on %1\$s.\n\nOpen this link within 1 hour to choose it:\n%2\$s\n\nIf it was not you, ignore this email: your password stays the same.\n",
+    'label_settings_site' => 'Site',
+    'label_settings_email' => 'Email',
+    'label_settings_google' => 'Sign in with Google',
+    'label_settings_other' => 'Other',
+    'text_captcha_keys_hint' => 'Copy both keys from the dashboard of the selected provider for this domain. Leave the site key empty to turn the captcha off.',
+    'text_captcha_site_key_hint' => 'Public: sent to the browser to show the challenge on the forms.',
+    'text_captcha_secret_key_hint' => 'Private: stays on the server, which uses it to check each answer with the provider.',
 ];

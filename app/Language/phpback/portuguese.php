@@ -346,4 +346,11 @@ return [
     'error_reset_invalid' => 'Este link é inválido, expirou ou já foi usado. Peça um novo.',
     'mail_reset_subject' => 'Escolha uma nova senha - %s',
     'mail_reset_body' => "Alguém pediu uma nova senha para sua conta em %1\$s.\n\nAbra este link na próxima hora para escolhê-la:\n%2\$s\n\nSe não foi você, ignore este email: sua senha continua a mesma.\n",
+    'label_settings_site' => 'Site',
+    'label_settings_email' => 'Email',
+    'label_settings_google' => 'Login com o Google',
+    'label_settings_other' => 'Outras',
+    'text_captcha_keys_hint' => 'Copie as duas chaves do painel do provedor escolhido para este domínio. Deixe a chave do site vazia para desativar o captcha.',
+    'text_captcha_site_key_hint' => 'Pública: vai para o navegador para mostrar o desafio nos formulários.',
+    'text_captcha_secret_key_hint' => 'Privada: fica no servidor, que a usa para confirmar cada resposta com o provedor.',
 ];

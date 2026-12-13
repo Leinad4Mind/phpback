@@ -444,4 +444,30 @@ final class AdminTest extends CIUnitTestCase
         $this->withSession($this->adminSession())->post('adminaction/editsettings', ['setting-' . $smtpPass => 'new-smtp-secret']);
         $this->assertSame('new-smtp-secret', $settings->find($smtpPass)->value);
     }
+
+    public function testSettingsAreGroupedWithTheCaptchaTogether(): void
+    {
+        $settings = model(SettingModel::class);
+        foreach (['recaptchapublic' => 'site', 'recaptchaprivate' => 'secret', 'captcha_provider' => 'turnstile', 'custom-flag' => 'x'] as $name => $value) {
+            $row = $settings->where('name', $name)->first();
+            $row === null ? $settings->insert(['name' => $name, 'value' => $value]) : $settings->updateValue((int) $row->id, $value);
+        }
+        $idOf = static fn (string $name): string => 'setting-' . $settings->where('name', $name)->first()->id;
+
+        $fieldsIn = function (array $session, string $legend): array {
+            $document = new DOMDocument();
+            $document->loadHTML($this->withSession($session)->get('admin/system')->response()->getBody(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $nodes = (new DOMXPath($document))->query("//fieldset[normalize-space(legend)='{$legend}']//*[self::input or self::select][starts-with(@id, 'setting-')]");
+
+            return array_map(static fn ($node) => $node->getAttribute('id'), iterator_to_array($nodes));
+        };
+
+        $this->assertSame([$idOf('captcha_provider'), $idOf('recaptchapublic'), $idOf('recaptchaprivate')], $fieldsIn($this->adminSession(), 'CAPTCHA'));
+        $this->assertSame([$idOf('custom-flag')], $fieldsIn($this->adminSession(), 'Other'));
+        $this->withSession($this->adminSession())->get('admin/system')->assertSee('Private: stays on the server');
+
+        $otherId = (int) model(UserModel::class)->createUser('Second Admin', 'second@example.com', 'secret123', 10, 3);
+        $other   = ['isLoggedIn' => true, 'userid' => $otherId, 'username' => 'Second Admin', 'email' => 'second@example.com', 'isadmin' => 3, 'role_id' => 1];
+        $this->assertSame([$idOf('captcha_provider')], $fieldsIn($other, 'CAPTCHA'));
+    }
 }
