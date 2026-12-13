@@ -115,6 +115,13 @@ final class MariaDbUpgradeTest extends CIUnitTestCase
 
         // Legacy bcrypt password still verifies (users keep their credentials).
         $this->assertTrue(password_verify('legacy123', $admin->pass));
+
+        // Duplicate settings are merged into the row in use, and the TINYTEXT
+        // name column now carries a unique index.
+        $titles = $db->table('settings')->where('name', 'title')->get()->getResult();
+        $this->assertCount(1, $titles);
+        $this->assertSame('My Legacy Feedback', $titles[0]->value);
+        $this->assertArrayHasKey($this->prefix . 'settings_name_unique', $db->getIndexData('settings'));
     }
 
     /**
@@ -142,6 +149,8 @@ final class MariaDbUpgradeTest extends CIUnitTestCase
             "INSERT INTO `{$p}categories` (`name`,`description`,`ideas`) VALUES ('General','legacy',1)",
             "INSERT INTO `{$p}ideas` (`title`,`content`,`authorid`,`date`,`votes`,`comments`,`status`,`categoryid`) VALUES ('Legacy idea 1.3.1','old data',1,'01/01/20 10:00',42,0,'considered',1)",
             "INSERT INTO `{$p}settings` (`name`,`value`) VALUES ('title','My Legacy Feedback')",
+            // A duplicate, as some older installations have; the first row is the one in use.
+            "INSERT INTO `{$p}settings` (`name`,`value`) VALUES ('title','Duplicate title')",
         ];
     }
 }
