@@ -13,7 +13,7 @@ use App\Models\UserModel;
 
 class Admin extends BaseController
 {
-    public const VERSION = '2.3.6';
+    public const VERSION = '2.3.7';
 
     /**
      * Admin login screen (public). Authenticated admins are sent to the

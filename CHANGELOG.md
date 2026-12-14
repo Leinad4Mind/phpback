@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v2.3.7] - 2026-12-14
+
+- **Email sender:** Emails are sent under the Application Title instead of "PHPBack", falling back to "PHPBack" when no title is set. The welcome email after Google sign-in and the password-changed notice now use the site's language.
+- **Test email:** When the test email fails, the message says why: the connection error (for example a blocked port) or the last reply from the mail server. It also points out when the SMTP user or password is empty, since the server is then contacted without signing in.
+- **European Portuguese:** The translation was revised. It addresses members informally ("tu"), uses "palavra-passe" and "ligação", follows current spelling, and no longer mentions PHPBack in text members read.
+
 ## [v2.3.6] - 2026-12-13
 
 - **Update notice:** The System Settings page shows a link when a newer PHPBack release is published. The check runs at most every six hours; set `updatecheck.enabled = false` to turn it off.
