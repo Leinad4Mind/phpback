@@ -337,7 +337,7 @@ jobs:
         if: steps.existing.outputs.digest == ''
         with:
           ref: ${{ needs.target.outputs.source }}
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         if: steps.existing.outputs.digest == ''
       - name: Configure registry access for the image build
         if: steps.existing.outputs.digest == ''
