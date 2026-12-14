@@ -346,7 +346,7 @@ jobs:
         run: |
           umask 077
           printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$RUNNER_TEMP/registry.npmrc"
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         id: build
         if: steps.existing.outputs.digest == ''
         with:
