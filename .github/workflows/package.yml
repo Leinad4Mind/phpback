@@ -95,7 +95,7 @@ jobs:
           archive=$(npm pack --ignore-scripts ./build/frontend --pack-destination build)
           mv "build/$archive" build/phpback-assets.tgz
           tar -tzf build/phpback-assets.tgz | grep -Fx package/dist/.vite/manifest.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'push' || env.RELEASE_TAG != ''
         with:
           name: phpback-assets
@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: '22'
           registry-url: https://npm.pkg.github.com
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: phpback-assets
       - name: Publish the frontend package to GitHub Packages
@@ -161,7 +161,7 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: phpback-assets
           path: build
@@ -194,7 +194,7 @@ jobs:
           php spark db:seed SettingsSeeder
           php spark db:seed RolesPermissionsSeeder
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: phpback
           path: |
@@ -287,7 +287,7 @@ jobs:
           else
             helm package helm/phpback --destination build/helm
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: phpback-helm
           path: build/helm/phpback-*.tgz
@@ -381,7 +381,7 @@ jobs:
       - uses: azure/setup-helm@v5
         with:
           version: v4.3.3
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: phpback-helm
       - name: Push the chart to GHCR
@@ -422,10 +422,10 @@ jobs:
         with:
           ref: ${{ needs.target.outputs.source }}
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: phpback
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: phpback-helm
 
