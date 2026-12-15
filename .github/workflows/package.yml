@@ -220,9 +220,14 @@ jobs:
         with:
           ref: ${{ needs.target.outputs.source }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Commit the published image digest
         id: pin
+        env:
+          PUSH_TOKEN: ${{ github.token }}
         run: |
+          trap 'echo "::error::Pinning the chart failed at line $LINENO: $BASH_COMMAND"' ERR
+          git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           branch="helm/$RELEASE_TAG"
           if [[ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]]; then

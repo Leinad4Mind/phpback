@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [v2.3.7] - 2026-12-14
+## [v2.3.7] - 2026-12-15
 
 - **Email sender:** Emails are sent under the Application Title instead of "PHPBack", falling back to "PHPBack" when no title is set. The welcome email after Google sign-in and the password-changed notice now use the site's language.
 - **Test email:** When the test email fails, the message says why: the connection error (for example a blocked port) or the last reply from the mail server. It also points out when the SMTP user or password is empty, since the server is then contacted without signing in.
