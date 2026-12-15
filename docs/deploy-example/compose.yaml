@@ -2,7 +2,7 @@ name: phpback
 
 services:
   db:
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: ${PHPBACK_DB_NAME:-phpback}
