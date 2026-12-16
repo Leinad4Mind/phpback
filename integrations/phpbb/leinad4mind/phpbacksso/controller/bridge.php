@@ -21,7 +21,11 @@ use Symfony\Component\HttpFoundation\Response;
 class bridge implements EventSubscriberInterface
 {
 	private const COOKIE = 'phpback_sso';
-	private const HEADERS = ['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer'];
+	private const HEADERS = [
+		'Cache-Control' => 'no-store',
+		'Referrer-Policy' => 'no-referrer',
+		'X-Frame-Options' => 'DENY',
+	];
 	private const CODE_LIFETIME = 120;
 	private const LOGIN_LIFETIME = 600;
 
