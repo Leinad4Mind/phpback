@@ -148,17 +148,8 @@ class bridge implements EventSubscriberInterface
             'board_id' => $settings['board_id'],
             'name' => html_entity_decode($member['username'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'email' => html_entity_decode($member['user_email'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            'email_verified' => $this->email_verified(),
+            'email_verified' => hash_equals($member['phpback_verified_email'] ?? '', hash('sha256', $member['user_email'])),
         ], 200, self::HEADERS);
-    }
-
-    /**
-     * True when the board makes members confirm their own address: new accounts stay
-     * inactive until the emailed key is used, and a changed address needs the same step.
-     */
-    private function email_verified(): bool
-    {
-        return (int) $this->config['require_activation'] === USER_ACTIVATION_SELF && (bool) $this->config['email_enable'];
     }
 
     private function member(int $id, string|false $ip): ?array
@@ -166,7 +157,11 @@ class bridge implements EventSubscriberInterface
         if ($id === ANONYMOUS) {
             return null;
         }
-        $result = $this->db->sql_query('SELECT user_id, username, user_email, user_type FROM ' . USERS_TABLE . ' WHERE user_id = ' . $id);
+        $fields = 'user_id, username, user_email, user_type';
+        if (!empty($this->config['phpback_email_proof'])) {
+            $fields .= ', phpback_verified_email';
+        }
+        $result = $this->db->sql_query('SELECT ' . $fields . ' FROM ' . USERS_TABLE . ' WHERE user_id = ' . $id);
         $member = $this->db->sql_fetchrow($result);
         $this->db->sql_freeresult($result);
         if (! $member || ! in_array((int) $member['user_type'], [USER_NORMAL, USER_FOUNDER], true)

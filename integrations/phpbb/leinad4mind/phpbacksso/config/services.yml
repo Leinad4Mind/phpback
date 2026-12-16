@@ -11,3 +11,12 @@ services:
             - '%core.php_ext%'
         tags:
             - { name: event.listener }
+
+    leinad4mind.phpbacksso.email_verification:
+        class: leinad4mind\phpbacksso\event\email_verification
+        arguments:
+            - '@config'
+            - '@dbal.conn'
+            - '@user'
+        tags:
+            - { name: event.listener }

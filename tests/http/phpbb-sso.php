@@ -95,6 +95,7 @@ try {
     $adminEmail = 'phpback-admin@example.invalid';
     $forumEmail = 'forum&admin@example.invalid';
     $forumDb = new PDO('sqlite:/var/phpbb-lab/forum.sqlite3');
+    $forumDb->exec("UPDATE phpbb_config SET config_value = '1', is_dynamic = 1 WHERE config_name IN ('require_activation', 'email_enable')");
     $forumDb->prepare('UPDATE phpbb_users SET user_email = ? WHERE username_clean = ?')
         ->execute([htmlspecialchars($forumEmail, ENT_QUOTES, 'UTF-8'), 'forumadmin']);
 
@@ -179,6 +180,7 @@ try {
     $identity = json_decode($browser->request($exchange, 200, $payload, $client), true, flags: JSON_THROW_ON_ERROR);
     check($identity['user_id'] === (int) $member['phpbb_user_id'], 'The exchange returned the wrong forum member.');
     check($identity['email'] === $forumEmail, 'The forum returned an escaped email address.');
+    check($identity['email_verified'] === false, 'The board setting alone confirmed the account email.');
     check(preg_match('/\A[a-f0-9]{32}\z/', $identity['board_id']) === 1, 'The forum did not return its installation ID.');
     $browser->request($exchange, 400, $payload, $client);
 
@@ -188,6 +190,22 @@ try {
     $browser->request($exchange, 400, $expired, $client);
 
     $forumId = $identity['user_id'];
+    $activationKey = bin2hex(random_bytes(16));
+    $encodedEmail = htmlspecialchars($forumEmail, ENT_QUOTES, 'UTF-8');
+    $forumDb->prepare('UPDATE phpbb_users SET user_type = 1, user_inactive_reason = 1, user_actkey = ?, user_actkey_expiration = ?, phpback_email_challenge = ? WHERE user_id = ?')
+        ->execute([$activationKey, time() + 300, hash('sha256', $activationKey . "\0" . $encodedEmail), $forumId]);
+    $activation = new SsoBrowser($appPort, $forumPort);
+    $activation->request($forum . '/ucp.php?' . http_build_query(['mode' => 'activate', 'u' => $forumId, 'k' => $activationKey]), 200);
+    $verified = json_decode($browser->request($exchange, 200, grant($browser, $forum, $redirect), $client), true, flags: JSON_THROW_ON_ERROR);
+    check($verified['email_verified'] === true, 'An email confirmed with its own activation key was not recognised.');
+    $forumDb->prepare('UPDATE phpbb_users SET user_email = ? WHERE user_id = ?')->execute(['changed@example.invalid', $forumId]);
+    try {
+        $changed = json_decode($browser->request($exchange, 200, grant($browser, $forum, $redirect), $client), true, flags: JSON_THROW_ON_ERROR);
+        check($changed['email_verified'] === false, 'The old confirmation carried over to a changed email.');
+    } finally {
+        $forumDb->prepare('UPDATE phpbb_users SET user_email = ? WHERE user_id = ?')->execute([$encodedEmail, $forumId]);
+    }
+
     $banned = grant($browser, $forum, $redirect);
     $forumDb->prepare('INSERT INTO phpbb_banlist (ban_userid, ban_start) VALUES (?, ?)')->execute([$forumId, time()]);
     $banId = $forumDb->lastInsertId();
