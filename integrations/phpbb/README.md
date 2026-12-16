@@ -27,6 +27,8 @@ The forum's callback must match the PHPBack URL exactly, including its subpath a
 
 The first sign-in provisions a PHPBack member. The forum reports an address as confirmed after it records a self-service activation for that member and the address still matches. Members without a recorded activation can confirm their email in PHPBack before posting. Run the extension migrations when upgrading to 1.3.0 so the forum can record new confirmations.
 
+Resending an activation email from the ACP replaces its key. If the member activates with that replacement key, they can confirm their email in PHPBack.
+
 Someone with an existing PHPBack account can use **Link forum account** in their own profile, then confirm the account shown on return from the forum. The link keeps their existing ideas, votes and local permissions. Administrators confirm with their current PHPBack password. To unlink the forum account, confirm a PHPBack password in the profile. Unlinking ends other PHPBack sessions. Each new forum sign-in checks whether the forum account is active and allowed to sign in. Existing PHPBack sessions follow PHPBack's local rules.
 
 The integration is for one forum database. PHPBack pins the forum's installation ID globally and stores just the numeric forum user ID per member. When moving the same forum to another domain, keep its database and update the URLs.
