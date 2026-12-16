@@ -35,4 +35,8 @@ When upgrading an installation with existing forum links, install the updated ex
 
 To disable the integration, remove the PHPBack settings and disable the extension in phpBB. PHPBack retains its member accounts and ideas. A member who only signs in through the forum can set a local password from their profile or use email recovery with access to their registered address.
 
+**Before deleting the extension's data in the ACP**, save the original ID with `php bin/phpbbcli.php config:get phpback_board_id`. Deleting the data removes the ID and any recorded email confirmations. To recover the existing links in the **same forum database**, re-enable the extension and restore the original value with `php bin/phpbbcli.php config:set phpback_board_id <original-id>`. Keep the original value pinned in PHPBack.
+
+The forum's maintenance mode and bans on the PHPBack server's IP can block the server-to-server exchange. Keep a working local PHPBack administrator password for use during forum maintenance. If the forum bans the PHPBack server's IP, review that ban in phpBB.
+
 [Local Docker lab](../../docker/lab/README.md#phpbb-sign-in) · Build the extension ZIP with `pwsh -File scripts/build-phpbb-extension.ps1`.
