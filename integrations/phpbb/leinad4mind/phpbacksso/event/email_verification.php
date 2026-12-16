@@ -43,8 +43,9 @@ class email_verification implements EventSubscriberInterface
 		$record = $event['user_row'];
 		$id = (int) $event['user_id'];
 		$changes = ['phpback_email_challenge' => $this->challenge($record['user_email'], $event['user_actkey'])];
+		$where = $this->db->sql_build_array('SELECT', ['user_id' => $id]);
 		$this->db->sql_query('UPDATE ' . USERS_TABLE . ' SET ' . $this->db->sql_build_array('UPDATE', $changes)
-			. ' WHERE user_id = ' . $id);
+			. ' WHERE ' . $where);
 	}
 
 	public function record_profile_challenge(data $event): void
@@ -78,10 +79,13 @@ class email_verification implements EventSubscriberInterface
 		$email = $record['user_email'];
 		$challenge = $this->challenge($email, $record['user_actkey']);
 		$changes = ['phpback_verified_email' => hash('sha256', $email), 'phpback_email_challenge' => ''];
+		$where = $this->db->sql_build_array('SELECT', [
+			'user_id' => $id,
+			'phpback_email_challenge' => $challenge,
+			'user_email' => $email,
+		]);
 		$this->db->sql_query('UPDATE ' . USERS_TABLE . ' SET ' . $this->db->sql_build_array('UPDATE', $changes)
-			. ' WHERE user_id = ' . $id
-			. " AND phpback_email_challenge = '" . $this->db->sql_escape($challenge) . "'"
-			. " AND user_email = '" . $this->db->sql_escape($email) . "'");
+			. ' WHERE ' . $where);
 	}
 
 	private function uses_email_activation(): bool
