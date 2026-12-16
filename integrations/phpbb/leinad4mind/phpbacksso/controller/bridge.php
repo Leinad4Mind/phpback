@@ -226,7 +226,8 @@ class bridge implements EventSubscriberInterface
 		{
 			$fields .= ', phpback_verified_email';
 		}
-		$result = $this->db->sql_query('SELECT ' . $fields . ' FROM ' . USERS_TABLE . ' WHERE user_id = ' . $id);
+		$where = $this->db->sql_build_array('SELECT', ['user_id' => $id]);
+		$result = $this->db->sql_query('SELECT ' . $fields . ' FROM ' . USERS_TABLE . ' WHERE ' . $where);
 		$member = $this->db->sql_fetchrow($result);
 		$this->db->sql_freeresult($result);
 		if (! $member || ! in_array((int) $member['user_type'], [USER_NORMAL, USER_FOUNDER], true)
