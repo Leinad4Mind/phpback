@@ -7,6 +7,7 @@ services:
             - '@dbal.conn'
             - '@request'
             - '@user'
+            - '@template'
             - '%core.table_prefix%'
             - '%core.php_ext%'
         tags:

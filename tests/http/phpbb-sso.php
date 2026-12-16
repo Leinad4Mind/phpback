@@ -75,12 +75,26 @@ function forumLogin(SsoBrowser $browser, string $forum, string $loginUrl, string
     check($action !== '', 'Forum login form missing.');
     $fields = ['username' => 'ForumAdmin', 'password' => $password, 'login' => 'Login'];
     foreach (['redirect', 'creation_time', 'form_token', 'sid'] as $name) {
-        $fields[$name] = locate($form, '//form[@id="login"]//input[@name="' . $name . '"]/@value');
+        // phpBB may render the same hidden field twice. PHP uses the last value.
+        $fields[$name] = locate($form, '(//form[@id="login"]//input[@name="' . $name . '"])[last()]/@value');
     }
     $action = str_starts_with($action, 'http') ? $action : $forum . '/' . ltrim($action, './');
     // phpBB's native form key requires the submission to arrive after its creation second.
     sleep(1);
     $browser->request($action, 302, $fields, null, $loginUrl);
+}
+
+function confirmForumSignIn(SsoBrowser $browser, string $formUrl, string $choice = 'confirm'): void
+{
+    $form = $browser->request($formUrl, 200);
+    check(str_contains($form, 'id="phpback-confirm"'), 'The forum confirmation form was not shown.');
+    $fields = [$choice => '1'];
+    foreach (['creation_time', 'form_token'] as $name) {
+        $fields[$name] = locate($form, '//form[@id="phpback-confirm"]//input[@name="' . $name . '"]/@value');
+        check($fields[$name] !== '', 'Missing forum confirmation token.');
+    }
+    sleep(1);
+    $browser->request($formUrl, 302, $fields);
 }
 
 function grant(SsoBrowser $browser, string $forum, string $redirect): array
@@ -91,6 +105,7 @@ function grant(SsoBrowser $browser, string $forum, string $redirect): array
         'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
         'code_challenge_method' => 'S256',
     ]), 302);
+    confirmForumSignIn($browser, $browser->location);
     parse_str((string) parse_url($browser->location, PHP_URL_QUERY), $grant);
     check(! empty($grant['code']), 'The logged-in forum member did not receive a code.');
 
@@ -106,6 +121,7 @@ try {
     $forum = 'http://127.0.0.1:' . $forumPort;
     $browser = new SsoBrowser($appPort, $forumPort);
     $admin = new SsoBrowser($appPort, $forumPort);
+    $backchannel = new SsoBrowser($appPort, $forumPort);
     $password = 'phpbb-lab-test-password';
     $adminEmail = 'phpback-admin@example.invalid';
     $forumEmail = 'forum&admin@example.invalid';
@@ -132,8 +148,9 @@ try {
     $browser->request($app . '/auth/phpbb', 302);
     $browser->request($browser->location, 302);
     forumLogin($browser, $forum, $browser->location, $password);
-    check(parse_url($browser->location, PHP_URL_PATH) === '/app.php/phpback/resume', 'Forum login did not resume PHPBack sign-in.');
-    $browser->request($browser->location, 302);
+    $resumePath = parse_url($browser->location, PHP_URL_PATH);
+    check($resumePath === '/app.php/phpback/resume', "Forum login did not resume PHPBack sign-in. Redirect path: {$resumePath}");
+    confirmForumSignIn($browser, $browser->location);
     $browser->request($browser->location, 302);
 
     $home = html_entity_decode($browser->request($app . '/', 200), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -171,6 +188,7 @@ try {
     $browser->request($app . '/action/logout', 303, csrf($browser->request($profile, 200)));
     $browser->request($app . '/auth/phpbb', 302);
     $browser->request($browser->location, 302);
+    confirmForumSignIn($browser, $browser->location);
     check(str_starts_with($browser->location, $app . '/auth/phpbb/callback?'), 'Existing forum session was not reused.');
     $browser->request($browser->location, 302);
     check(str_contains($browser->request($profile, 200), $title), 'Second sign-in did not restore the original account.');
@@ -178,20 +196,36 @@ try {
     $redirect = $app . '/auth/phpbb/callback';
     $exchange = $forum . '/app.php/phpback/exchange';
     $client = 'phpback:' . $secret;
+    $browser->request($forum . '/app.php/phpback/authorize?' . http_build_query([
+        'redirect_uri' => $redirect, 'state' => bin2hex(random_bytes(32)),
+        'code_challenge' => str_repeat('a', 43), 'code_challenge_method' => 'S256',
+    ]), 302);
+    $confirmUrl = $browser->location;
+    $browser->request($confirmUrl, 400, ['form_token' => 'invalid', 'creation_time' => (string) time(), 'confirm' => '1']);
+    confirmForumSignIn($browser, $confirmUrl, 'cancel');
+    parse_str((string) parse_url($browser->location, PHP_URL_QUERY), $cancel);
+    check(($cancel['error'] ?? '') === 'access_denied' && !isset($cancel['code']), 'Cancellation issued an authorization code.');
     $payload = grant($browser, $forum, $redirect);
-    $browser->request($exchange, 401, $payload);
-    $browser->request($exchange, 400, ['code_verifier' => str_repeat('0', 64)] + $payload, $client);
-    $identity = json_decode($browser->request($exchange, 200, $payload, $client), true, flags: JSON_THROW_ON_ERROR);
+    $backchannel->request($exchange, 401, $payload);
+    $backchannel->request($exchange, 400, ['code_verifier' => str_repeat('0', 64)] + $payload, $client);
+    $identity = json_decode($backchannel->request($exchange, 200, $payload, $client), true, flags: JSON_THROW_ON_ERROR);
     check($identity['user_id'] === (int) $member['phpbb_user_id'], 'The exchange returned the wrong forum member.');
     check($identity['email'] === $forumEmail, 'The forum returned an escaped email address.');
     check($identity['email_verified'] === false, 'The board setting alone confirmed the account email.');
     check(preg_match('/\A[a-f0-9]{32}\z/', $identity['board_id']) === 1, 'The forum did not return its installation ID.');
-    $browser->request($exchange, 400, $payload, $client);
+    $backchannel->request($exchange, 400, $payload, $client);
 
     $expired = grant($browser, $forum, $redirect);
     $forumDb->prepare('UPDATE phpbb_phpback_codes SET expires = 1 WHERE code_hash = ?')
         ->execute([hash('sha256', $expired['code'])]);
-    $browser->request($exchange, 400, $expired, $client);
+    $backchannel->request($exchange, 400, $expired, $client);
+
+    $ordinaryLogin = new SsoBrowser($appPort, $forumPort);
+    $ordinaryLogin->request($app . '/auth/phpbb', 302);
+    $ordinaryLogin->request($ordinaryLogin->location, 302);
+    forumLogin($ordinaryLogin, $forum, $forum . '/ucp.php?mode=login', $password);
+    check(parse_url($ordinaryLogin->location, PHP_URL_PATH) !== '/app.php/phpback/resume', 'An ordinary forum login got redirected to PHPBack.');
+    $ordinaryLogin->request($forum . '/app.php/phpback/resume', 400);
 
     $forumId = $identity['user_id'];
     $activationKey = bin2hex(random_bytes(16));
@@ -200,11 +234,11 @@ try {
         ->execute([$activationKey, time() + 300, hash('sha256', $activationKey . "\0" . $encodedEmail), $forumId]);
     $activation = new SsoBrowser($appPort, $forumPort);
     $activation->request($forum . '/ucp.php?' . http_build_query(['mode' => 'activate', 'u' => $forumId, 'k' => $activationKey]), 200);
-    $verified = json_decode($browser->request($exchange, 200, grant($browser, $forum, $redirect), $client), true, flags: JSON_THROW_ON_ERROR);
+    $verified = json_decode($backchannel->request($exchange, 200, grant($browser, $forum, $redirect), $client), true, flags: JSON_THROW_ON_ERROR);
     check($verified['email_verified'] === true, 'An email confirmed with its own activation key was not recognised.');
     $forumDb->prepare('UPDATE phpbb_users SET user_email = ? WHERE user_id = ?')->execute(['changed@example.invalid', $forumId]);
     try {
-        $changed = json_decode($browser->request($exchange, 200, grant($browser, $forum, $redirect), $client), true, flags: JSON_THROW_ON_ERROR);
+        $changed = json_decode($backchannel->request($exchange, 200, grant($browser, $forum, $redirect), $client), true, flags: JSON_THROW_ON_ERROR);
         check($changed['email_verified'] === false, 'The old confirmation carried over to a changed email.');
     } finally {
         $forumDb->prepare('UPDATE phpbb_users SET user_email = ? WHERE user_id = ?')->execute([$encodedEmail, $forumId]);
@@ -214,7 +248,7 @@ try {
     $forumDb->prepare('INSERT INTO phpbb_banlist (ban_userid, ban_start) VALUES (?, ?)')->execute([$forumId, time()]);
     $banId = $forumDb->lastInsertId();
     try {
-        $browser->request($exchange, 403, $banned, $client);
+        $backchannel->request($exchange, 403, $banned, $client);
     } finally {
         $forumDb->prepare('DELETE FROM phpbb_banlist WHERE ban_id = ?')->execute([$banId]);
     }
@@ -222,17 +256,10 @@ try {
     $inactive = grant($browser, $forum, $redirect);
     $forumDb->prepare('UPDATE phpbb_users SET user_type = 1 WHERE user_id = ?')->execute([$forumId]);
     try {
-        $browser->request($exchange, 403, $inactive, $client);
+        $backchannel->request($exchange, 403, $inactive, $client);
     } finally {
         $forumDb->prepare('UPDATE phpbb_users SET user_type = 3 WHERE user_id = ?')->execute([$forumId]);
     }
-
-    $ordinaryLogin = new SsoBrowser($appPort, $forumPort);
-    $ordinaryLogin->request($app . '/auth/phpbb', 302);
-    $ordinaryLogin->request($ordinaryLogin->location, 302);
-    forumLogin($ordinaryLogin, $forum, $forum . '/ucp.php?mode=login', $password);
-    check(parse_url($ordinaryLogin->location, PHP_URL_PATH) !== '/app.php/phpback/resume', 'An ordinary forum login got redirected to PHPBack.');
-    $ordinaryLogin->request($forum . '/app.php/phpback/resume', 400);
 
     echo "phpBB SSO passed. The forum member published an idea and signed back in to the same account.\n";
 } catch (Throwable $exception) {

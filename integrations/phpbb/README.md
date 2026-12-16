@@ -12,7 +12,7 @@ The extension uses the session on phpBB 3.3.19. Members can use the login method
    PHPBACK_SSO_CLIENT_SECRET=<generated secret>
    ```
 
-3. In the phpBB ACP, enable **PHPBack sign-in** under **Customise → Manage extensions**.
+3. In the phpBB ACP, enable **PHPBack sign-in** under **Customise → Manage extensions**. On the forum confirmation screen, the member sees the account and destination before granting sign-in.
 
 ## Set up PHPBack
 

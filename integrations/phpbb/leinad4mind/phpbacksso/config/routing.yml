@@ -5,7 +5,7 @@ leinad4mind_phpbacksso_authorize:
 
 leinad4mind_phpbacksso_resume:
     path: /phpback/resume
-    methods: [GET]
+    methods: [GET, POST]
     defaults: { _controller: leinad4mind.phpbacksso.bridge:resume }
 
 leinad4mind_phpbacksso_exchange:

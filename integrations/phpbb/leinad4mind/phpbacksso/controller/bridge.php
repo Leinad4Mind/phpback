@@ -6,6 +6,7 @@ use phpbb\config\config;
 use phpbb\controller\helper;
 use phpbb\db\driver\driver_interface;
 use phpbb\request\request_interface;
+use phpbb\template\template;
 use phpbb\user;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -27,6 +28,7 @@ class bridge implements EventSubscriberInterface
         private driver_interface $db,
         private request_interface $request,
         private user $user,
+        private template $template,
         string $tablePrefix,
         private string $phpExt,
     ) {
@@ -71,41 +73,69 @@ class bridge implements EventSubscriberInterface
             || ! preg_match('/\A[A-Za-z0-9_-]{43}\z/', $challenge)) {
             return $this->error('invalid_request', 400);
         }
+        $expires = time() + self::LOGIN_LIFETIME;
+        $payload = $state . '.' . $challenge . '.' . $expires;
+        $this->user->set_cookie(self::COOKIE, $payload . '.' . $this->sign($payload, $settings), $expires);
+        $resume = $this->helper->route('leinad4mind_phpbacksso_resume', [], false);
         if (! $this->user->data['is_registered'] && ! $this->user->data['is_bot']) {
-            $expires = time() + self::LOGIN_LIFETIME;
-            $payload = $state . '.' . $challenge . '.' . $expires;
-            $this->user->set_cookie(self::COOKIE, $payload . '.' . $this->sign($payload, $settings), $expires);
-            $resume = $this->helper->route('leinad4mind_phpbacksso_resume', [], false);
             $login = append_sid(generate_board_url() . '/ucp.' . $this->phpExt, ['mode' => 'login', 'redirect' => $resume], false);
 
             return new RedirectResponse($login, 302, self::HEADERS);
         }
 
-        return $this->issue($settings, $state, $challenge);
+        return new RedirectResponse($resume, 302, self::HEADERS);
     }
 
     public function resume(): Response
     {
         $pending = $this->pending_login();
         $settings = $this->settings();
-        $this->user->set_cookie(self::COOKIE, '', time() - 3600);
         if ($pending === null || $settings === null) {
             return $this->error('invalid_request', 400);
         }
 
-        return $this->issue($settings, $pending[1], $pending[2]);
-    }
-
-    /** @param array{callback: string, secret: string} $settings */
-    private function issue(array $settings, string $state, string $challenge): Response
-    {
         $id = (int) $this->user->data['user_id'];
         if (! $this->user->data['is_registered'] || $this->member($id, $this->user->ip) === null) {
-            return new RedirectResponse($settings['callback'] . '?' . http_build_query([
-                'error' => 'access_denied', 'state' => $state,
-            ], '', '&', PHP_QUERY_RFC3986), 302, self::HEADERS);
+            return $this->deny($settings['callback'], $pending[1]);
         }
 
+        $form_key = 'phpbacksso_' . hash('sha256', $pending[0]);
+        if ($this->request->is_set_post('form_token')) {
+            if (!check_form_key($form_key)) {
+                return $this->error('invalid_request', 400);
+            }
+
+            if (!$this->request->is_set_post('confirm')) {
+                return $this->deny($settings['callback'], $pending[1]);
+            }
+
+            $this->user->set_cookie(self::COOKIE, '', time() - 3600);
+            return $this->issue($settings['callback'], $pending[1], $pending[2], $id);
+        }
+
+        $this->user->add_lang_ext('leinad4mind/phpbacksso', 'phpbacksso');
+        add_form_key($form_key);
+        $this->template->assign_vars([
+            'U_PHPBACK_CONFIRM' => $this->helper->route('leinad4mind_phpbacksso_resume'),
+            'PHPBACK_MEMBER' => html_entity_decode($this->user->data['username'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'PHPBACK_HOST' => parse_url($settings['callback'], PHP_URL_HOST),
+        ]);
+        $response = $this->helper->render('@leinad4mind_phpbacksso/confirm.html', $this->user->lang('PHPBACK_SSO_TITLE'));
+        $response->headers->add(self::HEADERS);
+
+        return $response;
+    }
+
+    private function deny(string $callback, string $state): RedirectResponse
+    {
+        $this->user->set_cookie(self::COOKIE, '', time() - 3600);
+        return new RedirectResponse($callback . '?' . http_build_query([
+            'error' => 'access_denied', 'state' => $state,
+        ], '', '&', PHP_QUERY_RFC3986), 302, self::HEADERS);
+    }
+
+    private function issue(string $callback, string $state, string $challenge, int $id): RedirectResponse
+    {
         $code = bin2hex(random_bytes(32));
         $this->db->sql_query('DELETE FROM ' . $this->codes . ' WHERE expires <= ' . time());
         $this->db->sql_query('INSERT INTO ' . $this->codes . ' ' . $this->db->sql_build_array('INSERT', [
@@ -115,7 +145,7 @@ class bridge implements EventSubscriberInterface
             'expires' => time() + self::CODE_LIFETIME,
         ]));
 
-        return new RedirectResponse($settings['callback'] . '?' . http_build_query([
+        return new RedirectResponse($callback . '?' . http_build_query([
             'code' => $code, 'state' => $state,
         ], '', '&', PHP_QUERY_RFC3986), 302, self::HEADERS);
     }
