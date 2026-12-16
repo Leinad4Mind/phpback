@@ -231,11 +231,11 @@ class bridge implements EventSubscriberInterface
     /** @return array{callback: string, secret: string, board_id: string}|null */
     private function settings(): ?array
     {
-        $callback = getenv('PHPBACK_SSO_CALLBACK_URL') ?: '';
-        $secret = getenv('PHPBACK_SSO_CLIENT_SECRET') ?: '';
+        $callback = html_entity_decode($this->request->server('PHPBACK_SSO_CALLBACK_URL'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $secret = $this->request->server('PHPBACK_SSO_CLIENT_SECRET');
         $board_id = (string) ($this->config['phpback_board_id'] ?? '');
         $parts = parse_url($callback);
-        $schemes = getenv('PHPBACK_SSO_ALLOW_HTTP') === '1' ? ['https', 'http'] : ['https'];
+        $schemes = $this->request->server('PHPBACK_SSO_ALLOW_HTTP') === '1' ? ['https', 'http'] : ['https'];
         if (! is_array($parts) || empty($parts['host']) || ! in_array($parts['scheme'] ?? '', $schemes, true)
             || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts)) !== []
             || ! preg_match('/\A[a-f0-9]{32}\z/', $board_id)
