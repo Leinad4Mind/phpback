@@ -147,7 +147,7 @@ class bridge implements EventSubscriberInterface
             'user_id' => (int) $member['user_id'],
             'board_id' => $settings['board_id'],
             'name' => html_entity_decode($member['username'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            'email' => $member['user_email'],
+            'email' => html_entity_decode($member['user_email'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'email_verified' => $this->email_verified(),
         ], 200, self::HEADERS);
     }
@@ -230,12 +230,12 @@ class bridge implements EventSubscriberInterface
 
     private function get(string $name): string
     {
-        return $this->request->variable($name, '', false, request_interface::GET);
+        return html_entity_decode($this->request->untrimmed_variable($name, '', true, request_interface::GET), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private function post(string $name): string
     {
-        return $this->request->variable($name, '', false, request_interface::POST);
+        return html_entity_decode($this->request->untrimmed_variable($name, '', true, request_interface::POST), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private function error(string $code, int $status): JsonResponse

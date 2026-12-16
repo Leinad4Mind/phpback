@@ -93,6 +93,10 @@ try {
     $admin = new SsoBrowser($appPort, $forumPort);
     $password = 'phpbb-lab-test-password';
     $adminEmail = 'phpback-admin@example.invalid';
+    $forumEmail = 'forum&admin@example.invalid';
+    $forumDb = new PDO('sqlite:/var/phpbb-lab/forum.sqlite3');
+    $forumDb->prepare('UPDATE phpbb_users SET user_email = ? WHERE username_clean = ?')
+        ->execute([htmlspecialchars($forumEmail, ENT_QUOTES, 'UTF-8'), 'forumadmin']);
 
     $install = $admin->request($app . '/install', 200);
     check(str_contains($install, 'Ready for a fresh installation'), 'Use a fresh PHPBack lab project.');
@@ -136,7 +140,7 @@ try {
         (string) getenv('MARIADB_HOST'), (string) getenv('MARIADB_USER'), (string) getenv('MARIADB_PASS'),
         'phpback', (int) getenv('MARIADB_PORT')
     );
-    $member = $db->execute_query("SELECT id, isadmin, phpbb_user_id FROM `{$prefix}users` WHERE email = ?", ['forum-admin@example.invalid'])->fetch_assoc();
+    $member = $db->execute_query("SELECT id, isadmin, phpbb_user_id FROM `{$prefix}users` WHERE email = ?", [$forumEmail])->fetch_assoc();
     check($member !== null && (int) $member['isadmin'] === 0 && (int) $member['phpbb_user_id'] > 0, 'SSO did not create an ordinary member.');
 
     $verification = $db->execute_query("SELECT selector FROM `{$prefix}email_verifications` WHERE user_id = ?", [$member['id']])->fetch_assoc();
@@ -174,10 +178,10 @@ try {
     $browser->request($exchange, 400, ['code_verifier' => str_repeat('0', 64)] + $payload, $client);
     $identity = json_decode($browser->request($exchange, 200, $payload, $client), true, flags: JSON_THROW_ON_ERROR);
     check($identity['user_id'] === (int) $member['phpbb_user_id'], 'The exchange returned the wrong forum member.');
+    check($identity['email'] === $forumEmail, 'The forum returned an escaped email address.');
     check(preg_match('/\A[a-f0-9]{32}\z/', $identity['board_id']) === 1, 'The forum did not return its installation ID.');
     $browser->request($exchange, 400, $payload, $client);
 
-    $forumDb = new PDO('sqlite:/var/phpbb-lab/forum.sqlite3');
     $expired = grant($browser, $forum, $redirect);
     $forumDb->prepare('UPDATE phpbb_phpback_codes SET expires = 1 WHERE code_hash = ?')
         ->execute([hash('sha256', $expired['code'])]);
