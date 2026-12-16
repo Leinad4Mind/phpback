@@ -36,9 +36,21 @@ class bridge implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            'core.login_box_redirect' => 'continue_phpback_login',
+            'core.login_box_before' => 'forget_pending_for_forum_login',
             'core.oauth_login_redirect' => 'continue_phpback_login',
         ];
+    }
+
+    public function forget_pending_for_forum_login($event): void
+    {
+        if (!empty($event['admin']) || $this->pending_login() === null) {
+            return;
+        }
+
+        $resume = $this->helper->route('leinad4mind_phpbacksso_resume', [], false);
+        if (parse_url($event['redirect'], PHP_URL_PATH) !== parse_url($resume, PHP_URL_PATH)) {
+            $this->user->set_cookie(self::COOKIE, '', time() - 3600);
+        }
     }
 
     public function continue_phpback_login($event): void

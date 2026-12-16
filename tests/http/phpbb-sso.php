@@ -68,6 +68,21 @@ function csrf(string $markup): array
     return ['csrf_test_name' => $token];
 }
 
+function forumLogin(SsoBrowser $browser, string $forum, string $loginUrl, string $password): void
+{
+    $form = $browser->request($loginUrl, 200);
+    $action = locate($form, '//form[@id="login"]/@action');
+    check($action !== '', 'Forum login form missing.');
+    $fields = ['username' => 'ForumAdmin', 'password' => $password, 'login' => 'Login'];
+    foreach (['redirect', 'creation_time', 'form_token', 'sid'] as $name) {
+        $fields[$name] = locate($form, '//form[@id="login"]//input[@name="' . $name . '"]/@value');
+    }
+    $action = str_starts_with($action, 'http') ? $action : $forum . '/' . ltrim($action, './');
+    // phpBB's native form key requires the submission to arrive after its creation second.
+    sleep(1);
+    $browser->request($action, 302, $fields, null, $loginUrl);
+}
+
 function grant(SsoBrowser $browser, string $forum, string $redirect): array
 {
     $verifier = bin2hex(random_bytes(32));
@@ -116,18 +131,7 @@ try {
     check(str_contains($browser->request($app . '/login', 200), 'Sign in with your forum account'), 'Forum sign-in button missing.');
     $browser->request($app . '/auth/phpbb', 302);
     $browser->request($browser->location, 302);
-    $forumLoginUrl = $browser->location;
-    $forumLogin = $browser->request($forumLoginUrl, 200);
-    $action = locate($forumLogin, '//form[@id="login"]/@action');
-    check($action !== '', 'Forum login form missing.');
-    $forumFields = ['username' => 'ForumAdmin', 'password' => $password, 'login' => 'Login'];
-    foreach (['redirect', 'creation_time', 'form_token', 'sid'] as $name) {
-        $forumFields[$name] = locate($forumLogin, '//form[@id="login"]//input[@name="' . $name . '"]/@value');
-    }
-    $action = str_starts_with($action, 'http') ? $action : $forum . '/' . ltrim($action, './');
-    // phpBB's native form key requires the submission to arrive after its creation second.
-    sleep(1);
-    $browser->request($action, 302, $forumFields, null, $forumLoginUrl);
+    forumLogin($browser, $forum, $browser->location, $password);
     check(parse_url($browser->location, PHP_URL_PATH) === '/app.php/phpback/resume', 'Forum login did not resume PHPBack sign-in.');
     $browser->request($browser->location, 302);
     $browser->request($browser->location, 302);
@@ -222,6 +226,13 @@ try {
     } finally {
         $forumDb->prepare('UPDATE phpbb_users SET user_type = 3 WHERE user_id = ?')->execute([$forumId]);
     }
+
+    $ordinaryLogin = new SsoBrowser($appPort, $forumPort);
+    $ordinaryLogin->request($app . '/auth/phpbb', 302);
+    $ordinaryLogin->request($ordinaryLogin->location, 302);
+    forumLogin($ordinaryLogin, $forum, $forum . '/ucp.php?mode=login', $password);
+    check(parse_url($ordinaryLogin->location, PHP_URL_PATH) !== '/app.php/phpback/resume', 'An ordinary forum login got redirected to PHPBack.');
+    $ordinaryLogin->request($forum . '/app.php/phpback/resume', 400);
 
     echo "phpBB SSO passed. The forum member published an idea and signed back in to the same account.\n";
 } catch (Throwable $exception) {
