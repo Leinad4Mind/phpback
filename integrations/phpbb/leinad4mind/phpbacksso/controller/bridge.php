@@ -41,7 +41,7 @@ class bridge implements EventSubscriberInterface
 		string $table_prefix,
 		private string $php_ext,
 	)
- {
+	{
 		$this->codes = $table_prefix . 'phpback_codes';
 	}
 
