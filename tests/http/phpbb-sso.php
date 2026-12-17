@@ -201,7 +201,9 @@ try {
         'code_challenge' => str_repeat('a', 43), 'code_challenge_method' => 'S256',
     ]), 302);
     $confirmUrl = $browser->location;
-    $browser->request($confirmUrl, 400, ['form_token' => 'invalid', 'creation_time' => (string) time(), 'confirm' => '1']);
+    $rejectedForm = $browser->request($confirmUrl, 200, ['form_token' => 'invalid', 'creation_time' => (string) time(), 'confirm' => '1']);
+    check(str_contains($rejectedForm, 'id="phpback-confirm"') && str_contains($rejectedForm, 'role="alert"'),
+        'The forum did not show a new confirmation form after rejecting its token.');
     confirmForumSignIn($browser, $confirmUrl, 'cancel');
     parse_str((string) parse_url($browser->location, PHP_URL_QUERY), $cancel);
     check(($cancel['error'] ?? '') === 'access_denied' && !isset($cancel['code']), 'Cancellation issued an authorization code.');

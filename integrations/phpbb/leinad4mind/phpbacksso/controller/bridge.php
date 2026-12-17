@@ -117,13 +117,10 @@ class bridge implements EventSubscriberInterface
 		}
 
 		$form_key = 'phpbacksso_' . hash('sha256', $pending[0]);
-		if ($this->request->is_set_post('form_token'))
+		$submitted = $this->request->server('REQUEST_METHOD') === 'POST';
+		$invalid_form = $submitted && !check_form_key($form_key);
+		if ($submitted && !$invalid_form)
 		{
-			if (!check_form_key($form_key))
-			{
-				return $this->error('invalid_request', 400);
-			}
-
 			if (!$this->request->is_set_post('confirm'))
 			{
 				return $this->deny($settings['callback'], $pending[1]);
@@ -139,6 +136,7 @@ class bridge implements EventSubscriberInterface
 			'U_PHPBACK_CONFIRM' => $this->helper->route('leinad4mind_phpbacksso_resume'),
 			'PHPBACK_MEMBER' => html_entity_decode($this->user->data['username'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
 			'PHPBACK_HOST' => parse_url($settings['callback'], PHP_URL_HOST),
+			'S_PHPBACK_FORM_INVALID' => $invalid_form,
 		]);
 		$response = $this->helper->render('@leinad4mind_phpbacksso/confirm.html', $this->user->lang('PHPBACK_SSO_TITLE'));
 		$response->headers->add(self::HEADERS);

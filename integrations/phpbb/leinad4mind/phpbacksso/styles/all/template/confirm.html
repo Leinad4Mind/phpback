@@ -4,6 +4,9 @@
 	<div class="panel">
 		<div class="inner">
 			<h2>{{ lang('PHPBACK_SSO_TITLE') }}</h2>
+			{% if S_PHPBACK_FORM_INVALID %}
+				<p class="error" role="alert">{{ lang('FORM_INVALID') }}</p>
+			{% endif %}
 			<p>{{ lang('PHPBACK_SSO_CONFIRM', PHPBACK_MEMBER|e, PHPBACK_HOST|e) }}</p>
 			<fieldset class="submit-buttons">
 				<button class="button1" type="submit" name="confirm" value="1">{{ lang('PHPBACK_SSO_CONTINUE') }}</button>
