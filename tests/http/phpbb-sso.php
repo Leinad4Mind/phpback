@@ -84,6 +84,23 @@ function forumLogin(SsoBrowser $browser, string $forum, string $loginUrl, string
     $browser->request($action, 302, $fields, null, $loginUrl);
 }
 
+function forumOAuthLogin(SsoBrowser $browser, string $forum, string $loginUrl, string $returnPath): void
+{
+    $form = $browser->request($loginUrl, 200);
+    $link = locate($form, '//a[contains(@href, "/oauth/login/google")]/@href');
+    check($link !== '', 'Forum OAuth login link missing.');
+    $browser->request(str_starts_with($link, 'http') ? $link : $forum . '/' . ltrim($link, './'), 302);
+    check(str_starts_with($browser->location, 'http://mock-oauth:8080/authorize?'), 'The forum did not use the local OAuth provider.');
+    $browser->request($browser->location, 302);
+
+    for ($i = 0; $i < 5 && parse_url($browser->location, PHP_URL_PATH) !== $returnPath; $i++) {
+        check(str_starts_with($browser->location, $forum . '/'), 'Unexpected OAuth callback destination.');
+        $browser->request($browser->location, 302);
+    }
+
+    check(parse_url($browser->location, PHP_URL_PATH) === $returnPath, 'The OAuth login returned to the wrong page.');
+}
+
 function confirmForumSignIn(SsoBrowser $browser, string $formUrl, string $choice = 'confirm'): void
 {
     $form = $browser->request($formUrl, 200);
@@ -261,6 +278,29 @@ try {
         $backchannel->request($exchange, 403, $inactive, $client);
     } finally {
         $forumDb->prepare('UPDATE phpbb_users SET user_type = 3 WHERE user_id = ?')->execute([$forumId]);
+    }
+
+    if (getenv('PHPBACK_SSO_LOCAL_OAUTH') === '1') {
+        $forumDb->prepare('INSERT INTO phpbb_oauth_accounts (user_id, provider, oauth_provider_id) VALUES (?, ?, ?)')
+            ->execute([$forumId, 'google', 'phpback-local-oauth-account']);
+
+        $oauthBrowser = new SsoBrowser($appPort, $forumPort);
+        $oauthBrowser->request($app . '/auth/phpbb', 302);
+        $oauthBrowser->request($oauthBrowser->location, 302);
+        forumOAuthLogin($oauthBrowser, $forum, $oauthBrowser->location, '/app.php/phpback/resume');
+        confirmForumSignIn($oauthBrowser, $oauthBrowser->location);
+        $oauthBrowser->request($oauthBrowser->location, 302);
+
+        $ideaForm = $oauthBrowser->request($app . '/postidea', 200);
+        check(locate($ideaForm, '//form[@name="post-idea-form"]/@data-idea-draft') === $profile,
+            'OAuth sign-in did not restore the linked PHPBack account.');
+
+        $ordinaryOAuth = new SsoBrowser($appPort, $forumPort);
+        $ordinaryOAuth->request($app . '/auth/phpbb', 302);
+        $ordinaryOAuth->request($ordinaryOAuth->location, 302);
+        forumOAuthLogin($ordinaryOAuth, $forum, $forum . '/ucp.php?mode=login', '/index.php');
+        $ordinaryOAuth->request($forum . '/app.php/phpback/resume', 400);
+        echo "Native OAuth sign-in passed using the local provider.\n";
     }
 
     echo "phpBB SSO passed. The forum member published an idea and signed back in to the same account.\n";

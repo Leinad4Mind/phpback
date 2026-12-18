@@ -1,0 +1,22 @@
+services:
+  forum:
+    build:
+      args:
+        PHPBB_LAB_LOCAL_OAUTH: "1"
+    environment:
+      PHPBB_LAB_LOCAL_OAUTH: "1"
+    depends_on:
+      mock-oauth:
+        condition: service_started
+
+  mock-oauth:
+    image: php:8.4-cli
+    environment:
+      PHPBB_LAB_PORT: ${PHPBB_LAB_PORT:-18085}
+    command: ["php", "-S", "0.0.0.0:8080", "/mock-oauth.php"]
+    volumes:
+      - ./mock-oauth.php:/mock-oauth.php:ro
+
+  tests:
+    environment:
+      PHPBACK_SSO_LOCAL_OAUTH: "1"

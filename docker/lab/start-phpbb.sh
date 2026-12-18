@@ -62,6 +62,10 @@ fi
 if [ -d install ]; then
     mv install /var/phpbb-installer
 fi
+if [ "${PHPBB_LAB_LOCAL_OAUTH:-0}" = "1" ]; then
+    su -s /bin/sh www-data -c 'php bin/phpbbcli.php config:set auth_oauth_google_key phpback-lab-client --no-interaction'
+    su -s /bin/sh www-data -c 'php bin/phpbbcli.php config:set auth_oauth_google_secret phpback-lab-secret --no-interaction'
+fi
 su -s /bin/sh www-data -c 'php bin/phpbbcli.php cache:purge --no-interaction'
 
 exec docker-php-entrypoint apache2-foreground

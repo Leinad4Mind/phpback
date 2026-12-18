@@ -21,5 +21,15 @@ RUN case "$PHPBB_LAB_VERSION" in \
     && printf '%s\n' 'ServerName localhost' '<Directory /var/www/html>' '    CGIPassAuth On' '</Directory>' > /etc/apache2/conf-available/phpbb-lab.conf \
     && a2enconf phpbb-lab
 
+ARG PHPBB_LAB_LOCAL_OAUTH=0
+RUN if [ "$PHPBB_LAB_LOCAL_OAUTH" = "1" ]; then \
+        sed -i \
+            -e 's|https://accounts.google.com/o/oauth2/auth|http://mock-oauth:8080/authorize|' \
+            -e 's|https://oauth2.googleapis.com/token|http://mock-oauth:8080/token|' \
+            vendor/carlos-mg89/oauth/src/OAuth/OAuth2/Service/Google.php \
+        && sed -i 's|https://www.googleapis.com/oauth2/v1/userinfo|http://mock-oauth:8080/userinfo|' \
+            phpbb/auth/provider/oauth/service/google.php; \
+    fi
+
 COPY docker/lab/start-phpbb.sh /usr/local/bin/start-phpbb
 ENTRYPOINT ["sh", "/usr/local/bin/start-phpbb"]

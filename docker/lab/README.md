@@ -125,6 +125,11 @@ and signs back in to the same account. It also checks client authentication,
 PKCE, code expiration, repeat use, and blocked or inactive forum accounts.
 To run it again, start a fresh disposable project.
 
+To exercise the native OAuth callback with a local test provider, include
+`-f docker/lab/compose.phpbb-oauth.yaml` in the Compose arguments above before
+building a fresh project. The additional test uses the same forum and PHPBack
+account, without external OAuth credentials.
+
 For manual testing, open PHPBack at port 18194 and sign in through the forum
 using `ForumAdmin` and `phpbb-lab-test-password`. The forum opens at port 18195.
 The test member's email address is reserved for the lab. If you have already
