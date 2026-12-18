@@ -1,10 +1,10 @@
 # Sign in to PHPBack with phpBB
 
-The extension uses the session on phpBB 3.3.19. Members can use the login methods already configured in their forum. PHPBack stores the numeric phpBB user ID, so a change of name, email or social sign-in provider still resolves to the same PHPBack account.
+The extension uses the session on phpBB 3.3.17 or later in the 3.3 branch. Members can use the login methods already configured in their forum. PHPBack stores the numeric phpBB user ID, so a change of name, email or social sign-in provider still resolves to the same PHPBack account.
 
 ## Set up the forum
 
-1. Use phpBB 3.3.19 or later on the 3.3 branch and PHP 8.2 or newer. Unzip `phpback-phpbb-sso.zip` into the phpBB `ext/` directory, which should then contain `leinad4mind/phpbacksso/composer.json`.
+1. Use phpBB 3.3.17 or later on the 3.3 branch and PHP 8.2 or newer. Unzip `phpback-phpbb-sso.zip` into the phpBB `ext/` directory, which should then contain `leinad4mind/phpbacksso/composer.json`.
 2. Generate a shared secret with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`. Set the following variables in the forum's PHP environment and restart the PHP workers if needed. When running PHP-FPM, ensure the pool passes these variables to PHP. Preserve the `Authorization` header on requests to the forum.
 
    ```dotenv
