@@ -106,6 +106,7 @@ docker compose @lab -p phpback-lab-smoke down --volumes
 ## phpBB sign-in
 
 The overlay adds a phpBB 3.3.19 forum with the extension enabled and OAuth selected.
+Set `PHPBB_LAB_VERSION` to `3.3.17` before building to test the minimum supported phpBB version.
 The test uses the forum's ordinary password form without needing external OAuth
 credentials. The forum database is separate from PHPBack's. Both ports are bound
 to loopback. Run it in a separate project for a fresh PHPBack install.

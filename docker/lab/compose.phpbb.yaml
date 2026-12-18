@@ -9,6 +9,8 @@ services:
     build:
       context: ../..
       dockerfile: docker/lab/Dockerfile.phpbb
+      args:
+        PHPBB_LAB_VERSION: ${PHPBB_LAB_VERSION:-3.3.19}
     environment:
       PHPBB_LAB_PORT: ${PHPBB_LAB_PORT:-18085}
       PHPBACK_SSO_CALLBACK_URL: http://127.0.0.1:${LAB_PORT:-18084}/auth/phpbb/callback

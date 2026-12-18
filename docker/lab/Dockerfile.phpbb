@@ -1,13 +1,20 @@
 FROM php:8.4-apache
 
+ARG PHPBB_LAB_VERSION=3.3.19
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bzip2 curl libicu-dev libzip-dev \
     && docker-php-ext-install -j"$(nproc)" intl zip \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl --fail --silent --show-error --location --retry 3 \
-        https://download.phpbb.com/pub/release/3.3/3.3.19/phpBB-3.3.19.tar.bz2 -o /tmp/phpbb.tar.bz2 \
-    && echo '66f35fa3d9bf3b90269205bbb281e1156727a0014eea344fe15f9c7376b78c66  /tmp/phpbb.tar.bz2' | sha256sum --check \
+RUN case "$PHPBB_LAB_VERSION" in \
+        3.3.17) checksum=b52fd231e612a099c0af1d2dcb73a79f7d03926a482842c4ee2830d12f461b67 ;; \
+        3.3.19) checksum=66f35fa3d9bf3b90269205bbb281e1156727a0014eea344fe15f9c7376b78c66 ;; \
+        *) echo "Unsupported lab version: $PHPBB_LAB_VERSION" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 \
+        "https://download.phpbb.com/pub/release/3.3/$PHPBB_LAB_VERSION/phpBB-$PHPBB_LAB_VERSION.tar.bz2" -o /tmp/phpbb.tar.bz2 \
+    && echo "$checksum  /tmp/phpbb.tar.bz2" | sha256sum --check \
     && tar -xjf /tmp/phpbb.tar.bz2 -C /var/www/html --strip-components=1 \
     && rm /tmp/phpbb.tar.bz2 \
     && chown -R www-data:www-data /var/www/html/config.php /var/www/html/cache /var/www/html/files /var/www/html/store /var/www/html/images/avatars/upload \
