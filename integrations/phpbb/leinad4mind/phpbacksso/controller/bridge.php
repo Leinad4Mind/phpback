@@ -49,13 +49,14 @@ class bridge implements EventSubscriberInterface
 	{
 		return [
 			'core.login_box_before' => 'forget_pending_for_forum_login',
+			'core.login_box_redirect' => 'continue_external_phpback_login',
 			'core.oauth_login_redirect' => 'continue_phpback_login',
 		];
 	}
 
 	public function forget_pending_for_forum_login($event): void
 	{
-		if (!empty($event['admin']) || $this->pending_login() === null)
+		if (!empty($event['admin']) || $this->is_external_oauth_login() || $this->pending_login() === null)
 		{
 			return;
 		}
@@ -65,6 +66,20 @@ class bridge implements EventSubscriberInterface
 		{
 			$this->user->set_cookie(self::COOKIE, '', time() - 3600);
 		}
+	}
+
+	public function continue_external_phpback_login($event): void
+	{
+		if ($this->is_external_oauth_login())
+		{
+			$this->continue_phpback_login($event);
+		}
+	}
+
+	private function is_external_oauth_login(): bool
+	{
+		return $this->request->variable('login', '') === 'external'
+			&& $this->request->variable('oauth_service', '') !== '';
 	}
 
 	public function continue_phpback_login($event): void
