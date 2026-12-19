@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright (c) PHPBack contributors
+ * @copyright (c) 2026 Leinad4Mind
  * @license GNU General Public License, version 2 (GPL-2.0-only)
  */
 
